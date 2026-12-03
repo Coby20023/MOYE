@@ -1,290 +1,545 @@
-/* MOYENDA AI GUIDE: chat widget. Injected on every public page.
-   Talks only to the server function (/api/ai-guide). No keys live here.
-   Replies are inserted as text (textContent), never as HTML. */
+/* Moyenda Tour Guide, shared behaviour for all pages */
 (function () {
   "use strict";
 
-  var ENDPOINT = window.moyendaApiUrl("/api/ai-guide");
-  /* Static hosting has no server for a private AI key, so by default the guide answers in the browser
-     from published Supabase data (assets/js/ai-local.js). With MOYENDA_API_ENABLED the server route is used. */
-  var USE_LOCAL = window.MOYENDA_API_ENABLED !== true;
-  if (USE_LOCAL) {
-    var localScript = document.createElement("script");
-    localScript.src = "assets/js/ai-local.js?v=1";
-    localScript.async = false;
-    document.head.appendChild(localScript);
-  }
-  var CONV_KEY = "moyendaAiConversation";
-  var TOKEN_KEY = "moyendaAiConversationToken";
-  var HISTORY_KEY = "moyendaAiHistory";
+  document.documentElement.classList.add("js");
+
+  var CONFIG = {
+    whatsapp: "265888284485",               // international format, no +
+    email: "aaronmoyenda293@gmail.com",
+    logoPath: "assets/images/moyenda-logo.jpg",
+    loaderMinMs: 1000,                       // brand moment before fade
+    loaderMaxMs: 4000                        // never block the visitor longer than this
+  };
+
+  var SESSION_KEY = "moyendaSeen";
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  var css = [
-    ".ai-fab{position:fixed;right:20px;bottom:88px;z-index:110;display:flex;align-items:center;justify-content:center;gap:10px;",
-    "background:#EB2F33;color:#fff;border:0;border-radius:50%;width:60px;height:60px;padding:0;font:700 15px/1 system-ui,sans-serif;",
-    "cursor:pointer;box-shadow:0 14px 30px rgba(235,47,51,.4);transition:transform .25s}",
-    "@media (hover:hover){.ai-fab:hover{transform:translateY(-3px)}}",
-    ".ai-fab:focus-visible{outline:3px solid #2C99D6;outline-offset:3px}",
-    ".ai-panel{position:fixed;right:20px;bottom:90px;z-index:111;width:min(380px,calc(100vw - 40px));height:min(560px,70vh);",
-    "background:#fff;border-radius:18px;box-shadow:0 24px 60px rgba(14,27,44,.28);display:none;flex-direction:column;overflow:hidden;font-family:system-ui,sans-serif}",
-    ".ai-panel.open{display:flex}",
-    ".ai-head{background:#0E1B2C;color:#fff;padding:16px 18px;display:flex;justify-content:space-between;align-items:center}",
-    ".ai-head strong{font-size:15px;letter-spacing:.02em}",
-    ".ai-head small{display:block;color:#AFC2D6;font-size:12px;margin-top:2px}",
-    ".ai-close{background:none;border:0;color:#fff;font-size:24px;cursor:pointer;line-height:1}",
-    ".ai-actions{display:flex;gap:6px;align-items:center}",
-    ".ai-clear,.ai-retry{background:#1D2D42;border:1px solid #52627A;color:#fff;border-radius:8px;padding:6px 8px;font-size:11px;cursor:pointer}",
-    ".ai-log{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;background:#F8FAFC}",
-    ".ai-msg{max-width:86%;padding:10px 14px;border-radius:14px;font-size:14.5px;line-height:1.5;white-space:pre-wrap;color:#0E1B2C}",
-    ".ai-meta{display:block;font-size:10.5px;opacity:.72;margin-top:5px}",
-    ".ai-msg.user{align-self:flex-end;background:#2C99D6;color:#fff;border-bottom-right-radius:4px}",
-    ".ai-msg.bot{align-self:flex-start;background:#fff;border:1px solid #E2E8F0;border-bottom-left-radius:4px}",
-    ".ai-msg.error{background:#FDECEC;border-color:#F5B5B6;color:#7A1412}",
-    ".ai-chips{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 10px;background:#F8FAFC}",
-    ".ai-chips button{border:1.5px solid #2C99D6;background:#fff;color:#1C6F9E;border-radius:999px;padding:7px 12px;font:600 12.5px system-ui,sans-serif;cursor:pointer}",
-    ".ai-chips button:hover{background:#E6F3FB}",
-    ".ai-form{display:flex;gap:8px;padding:12px;border-top:1px solid #E2E8F0;background:#fff}",
-    ".ai-form input{flex:1;border:1.5px solid #E2E8F0;border-radius:12px;padding:11px 13px;font:15px system-ui,sans-serif;color:#0E1B2C}",
-    ".ai-form input:focus{outline:none;border-color:#2C99D6;box-shadow:0 0 0 4px rgba(44,153,214,.18)}",
-    ".ai-form button{background:#EB2F33;color:#fff;border:0;border-radius:12px;padding:0 16px;font:700 14px system-ui,sans-serif;cursor:pointer}",
-    ".ai-form button:disabled{opacity:.55;cursor:default}",
-    ".ai-typing{color:#55627A;font-size:13px;font-style:italic}",
-    "@media (max-width:1000px){.ai-fab{bottom:88px}.ai-panel{bottom:156px}}",
-    "@media (prefers-reduced-motion:reduce){.ai-fab{transition:none}}"
-  ].join("");
+  /* ---------- Loader (shown once per browsing session) ---------- */
+  function initLoader() {
+    var loader = document.getElementById("loader");
+    if (!loader) return;
 
-  var suggestions = [
-    "Explore Malawi",
-    "Find a safari",
-    "Discover hiking adventures",
-    "Help me plan a trip",
-    "Request a quotation",
-    "How do I book?",
-    "Talk to Moyenda"
+    var seen = false;
+    try { seen = sessionStorage.getItem(SESSION_KEY) === "1"; } catch (e) {}
+    if (seen) { loader.remove(); return; }
+
+    var start = Date.now();
+    var finished = false;
+
+    function hide() {
+      if (finished) return;
+      finished = true;
+      loader.classList.add("hide");
+      try { sessionStorage.setItem(SESSION_KEY, "1"); } catch (e) {}
+      setTimeout(function () { loader.remove(); }, reduceMotion ? 0 : 750);
+    }
+
+    function afterLoad() {
+      var wait = Math.max(0, CONFIG.loaderMinMs - (Date.now() - start));
+      setTimeout(hide, reduceMotion ? 0 : wait);
+    }
+
+    // Preload the logo; success or failure both lead to the page appearing.
+    var logo = new Image();
+    logo.onload = logo.onerror = afterLoad;
+    logo.src = CONFIG.logoPath;
+
+    if (document.readyState === "complete") afterLoad();
+    else window.addEventListener("load", afterLoad);
+
+    // Failsafe: visitor is never stuck on the loader.
+    setTimeout(hide, CONFIG.loaderMaxMs);
+  }
+
+  /* ---------- Single source of truth for the main navigation ---------- */
+  var NAV = [
+    ["index.html", "Home"], ["activities.html", "Activities"], ["destinations.html", "Destinations"],
+    ["packages.html", "Packages"], ["accommodation.html", "Accommodation"], ["gallery.html", "Gallery"],
+    ["blog.html", "Travel Blog"], ["instagram.html", "Instagram"], ["about.html", "About Us"], ["contact.html", "Contact"]
   ];
 
-  var conversationId = null;
-  var conversationToken = null;
-  try {
-    conversationId = sessionStorage.getItem(CONV_KEY);
-    conversationToken = sessionStorage.getItem(TOKEN_KEY);
-  } catch (e) {}
-
-  var fab, panel, log, form, input, sendBtn, chips;
-  var lastSentMessage = "";
-
-  function el(tag, cls, text) {
-    var n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text !== undefined) n.textContent = text;
-    return n;
+  function buildNav(links) {
+    var here = (window.location.pathname.split("/").pop() || "index.html");
+    if (here === "" || here === "/") here = "index.html";
+    links.textContent = "";
+    NAV.forEach(function (item) {
+      var li = document.createElement("li");
+      var a = document.createElement("a");
+      a.href = item[0];
+      a.textContent = item[1];
+      if (item[0] === here || (here === "article.html" && item[0] === "blog.html")) a.className = "active";
+      li.appendChild(a);
+      links.appendChild(li);
+    });
   }
 
-  function addMessage(role, text, timestamp) {
-    var m = el("div", "ai-msg " + role, text);
-    if (timestamp !== false) {
-      var meta = el("small", "ai-meta");
-      meta.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-      m.appendChild(meta);
+  // Privacy and Terms links in every footer's Company column.
+  function addLegalLinks() {
+    document.querySelectorAll("footer h4").forEach(function (h) {
+      if (h.textContent.trim() !== "Company") return;
+      var list = h.parentElement && h.parentElement.querySelector("ul");
+      if (!list || list.querySelector('a[href="privacy.html"]')) return;
+      [["privacy.html", "Privacy Policy"], ["terms.html", "Terms & Conditions"]].forEach(function (item) {
+        var li = document.createElement("li");
+        var a = document.createElement("a");
+        a.href = item[0];
+        a.textContent = item[1];
+        li.appendChild(a);
+        list.appendChild(li);
+      });
+    });
+  }
+
+  /* ---------- Navigation: mobile menu, booking CTAs ---------- */
+  function initNav() {
+    var toggle = document.getElementById("menu-toggle");
+    var links = document.getElementById("nav-links");
+    if (!links) return;
+    buildNav(links);
+    addLegalLinks();
+
+    if (toggle) {
+      toggle.addEventListener("click", function () {
+        var open = links.classList.toggle("open");
+        toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      });
     }
-    log.appendChild(m);
-    log.scrollTop = log.scrollHeight;
-    return m;
+
+    // Mobile CTA inside the drop-down menu.
+    var li = document.createElement("li");
+    li.className = "nav-mobile-cta";
+    li.innerHTML = '<a class="btn btn-gold" href="contact.html">Book Your Adventure</a>';
+    links.appendChild(li);
+
+    // Desktop CTA beside the menu links.
+    var nav = document.querySelector("header .nav");
+    if (nav && toggle) {
+      var cta = document.createElement("a");
+      cta.className = "btn btn-gold nav-cta";
+      cta.href = "contact.html";
+      cta.textContent = "Book a Tour";
+      nav.insertBefore(cta, nav.querySelector(".nav-actions") || toggle);
+    }
   }
 
-  function setBusy(busy) {
-    sendBtn.disabled = busy;
-    input.disabled = busy;
+  /* ---------- Sticky mobile booking bar (hidden on the contact page) ---------- */
+  function initMobileBook() {
+    if (/contact\.html$/.test(window.location.pathname)) return;
+    var bar = document.createElement("div");
+    bar.className = "mobile-book";
+    bar.innerHTML =
+      '<div class="mobile-book-group">' +
+        '<a class="mobile-book-btn" href="contact.html">Book Your Adventure</a>' +
+        '<a class="mobile-wa-btn" href="https://wa.me/' + CONFIG.whatsapp + '" target="_blank" rel="noopener" aria-label="Chat with Moyenda Tour Guide on WhatsApp">' +
+          '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 00-8.6 15.1L2 22l4.98-1.3A10 10 0 1012 2zm0 18.2a8.2 8.2 0 01-4.2-1.15l-.3-.18-2.95.77.79-2.87-.2-.3A8.2 8.2 0 1112 20.2zm4.5-6.1c-.25-.12-1.46-.72-1.69-.8-.22-.08-.39-.12-.55.12-.17.25-.63.8-.77.97-.14.17-.29.18-.54.06a6.7 6.7 0 01-2-1.23 7.5 7.5 0 01-1.38-1.72c-.14-.25 0-.38.11-.5.11-.11.25-.29.37-.43.12-.14.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.55-1.33-.75-1.82-.2-.47-.4-.41-.55-.42h-.47a.9.9 0 00-.65.3 2.74 2.74 0 00-.86 2.04c0 1.2.88 2.36 1 2.52.12.17 1.73 2.64 4.2 3.7 2.47 1.07 2.47.71 2.92.67.45-.04 1.46-.6 1.66-1.18.2-.58.2-1.07.14-1.18-.06-.12-.22-.18-.47-.3z"/></svg>' +
+        '</a>' +
+      '</div>';
+    document.body.appendChild(bar);
   }
 
-  function saveHistory(role, text) {
-    try {
-      var history = JSON.parse(sessionStorage.getItem(HISTORY_KEY) || "[]");
-      if (!Array.isArray(history)) history = [];
-      history.push({ role: role, text: text, at: new Date().toISOString() });
-      sessionStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(-20)));
-    } catch (e) {}
-  }
+  /* ---------- Scroll reveal ---------- */
+  function initReveal() {
+    var selectors = ".card, .feature, .activity, .panel, .section-head, .gallery-grid figure, .stats, .contact-line, .cta-band h2";
+    var items = document.querySelectorAll(selectors);
+    if (!items.length) return;
 
-  function restoreHistory() {
-    try {
-      var history = JSON.parse(sessionStorage.getItem(HISTORY_KEY) || "[]");
-      if (!Array.isArray(history) || !history.length) return;
-      history.slice(-20).forEach(function (item) {
-        if (item && (item.role === "user" || item.role === "bot") && typeof item.text === "string") {
-          addMessage(item.role === "bot" ? "bot" : "user", item.text, false);
-        }
-      });
-    } catch (e) {}
-  }
-
-  function send(text) {
-    text = (text || "").trim();
-    if (!text) return;
-    lastSentMessage = text;
-    if (chips) chips.remove();
-    chips = null;
-    addMessage("user", text);
-    saveHistory("user", text);
-    input.value = "";
-    setBusy(true);
-    var typing = el("div", "ai-typing", "MOYENDA AI GUIDE is checking our guide...");
-    log.appendChild(typing);
-    log.scrollTop = log.scrollHeight;
-
-    var request = USE_LOCAL ? (function () {
-      if (!window.MoyendaLocalGuide) return Promise.reject(new Error("Guide engine not loaded"));
-      return window.MoyendaLocalGuide.answer(text).then(function (answerText) {
-        return { ok: true, status: 200, json: function () { return Promise.resolve({ answer: answerText }); } };
-      });
-    })() : fetch(ENDPOINT, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        message: text,
-        conversationId: conversationId,
-        conversationToken: conversationToken,
-        pagePath: window.location.pathname
-      })
-    });
-    request
-      .then(function (res) {
-        return res.json().catch(function () { return {}; }).then(function (data) {
-          return { ok: res.ok, data: data };
-        });
-      })
-      .then(function (r) {
-        typing.remove();
-        if (!r.ok) {
-          addMessage("bot error", r.data.error || "The guide is unavailable right now. Please try again shortly.");
-          return;
-        }
-        conversationId = r.data.conversationId || conversationId;
-        conversationToken = r.data.conversationToken || conversationToken;
-        try {
-          if (conversationId) sessionStorage.setItem(CONV_KEY, conversationId);
-          if (conversationToken) sessionStorage.setItem(TOKEN_KEY, conversationToken);
-        } catch (e) {}
-        addMessage("bot", r.data.answer);
-        saveHistory("bot", r.data.answer);
-      })
-      .catch(function () {
-        typing.remove();
-        var errorMessage = addMessage("bot error", "Connection problem. Please check your internet and try again.");
-        var retry = el("button", "ai-retry", "Retry");
-        retry.type = "button";
-        retry.addEventListener("click", function () {
-          errorMessage.remove();
-          if (lastSentMessage) send(lastSentMessage);
-        });
-        errorMessage.appendChild(retry);
-      })
-      .finally(function () {
-        setBusy(false);
-        input.focus();
-      });
-  }
-
-  function toggle(open) {
-    var isOpen = typeof open === "boolean" ? open : !panel.classList.contains("open");
-    panel.classList.toggle("open", isOpen);
-    fab.setAttribute("aria-expanded", isOpen ? "true" : "false");
-    if (isOpen) input.focus();
-  }
-
-  function clearConversation() {
-    if (!window.confirm("Clear this chat history?")) return;
-    conversationId = null;
-    conversationToken = null;
-    try {
-      sessionStorage.removeItem(CONV_KEY);
-      sessionStorage.removeItem(TOKEN_KEY);
-      sessionStorage.removeItem(HISTORY_KEY);
-    } catch (e) {}
-    if (window.MoyendaLocalGuide) window.MoyendaLocalGuide.reset();
-    log.textContent = "";
-    addMessage("bot", "Chat cleared. How can I help you plan a Moyenda experience?");
-  }
-
-  function build() {
-    var style = el("style");
-    style.textContent = css;
-    document.head.appendChild(style);
-
-    fab = el("button", "ai-fab");
-    fab.setAttribute("aria-expanded", "false");
-    fab.setAttribute("aria-controls", "ai-panel");
-    fab.setAttribute("aria-label", "Ask MOYENDA AI GUIDE");
-    fab.innerHTML = '<img src="assets/images/ai-guide-bot.jpeg" alt="" aria-hidden="true" width="44" height="44" style="width:44px;height:44px;border-radius:50%;object-fit:cover;background:#fff">';
-    fab.addEventListener("click", function () { toggle(); });
-
-    panel = el("div", "ai-panel");
-    panel.id = "ai-panel";
-    panel.setAttribute("role", "dialog");
-    panel.setAttribute("aria-label", "MOYENDA AI GUIDE");
-
-    var head = el("div", "ai-head");
-    var title = el("div");
-    title.appendChild(el("strong", null, "MOYENDA AI GUIDE"));
-    title.appendChild(el("small", null, "Answers from our published tour information"));
-    var close = el("button", "ai-close", "\u00D7");
-    close.setAttribute("aria-label", "Close guide");
-    close.addEventListener("click", function () { toggle(false); });
-    var actions = el("div", "ai-actions");
-    var clear = el("button", "ai-clear", "Clear");
-    clear.type = "button";
-    clear.setAttribute("aria-label", "Clear conversation");
-    clear.addEventListener("click", clearConversation);
-    actions.appendChild(clear);
-    head.appendChild(title);
-    actions.appendChild(close);
-    head.appendChild(actions);
-
-    log = el("div", "ai-log");
-    log.setAttribute("aria-live", "polite");
-    var hasHistory = false;
-    try { hasHistory = Boolean((sessionStorage.getItem(HISTORY_KEY) || "").length); } catch (e) {}
-    if (hasHistory) restoreHistory();
-    else addMessage("bot", "Hello. I can help with our tours, destinations, what to pack and how to book. What would you like to know?");
-
-    chips = el("div", "ai-chips");
-    suggestions.forEach(function (s) {
-      var b = el("button", null, s);
-      b.type = "button";
-      b.addEventListener("click", function () { send(s); });
-      chips.appendChild(b);
+    items.forEach(function (el, i) {
+      el.classList.add("reveal");
+      el.classList.add("d" + ((i % 3) + 1));
     });
 
-    form = el("form", "ai-form");
-    form.setAttribute("autocomplete", "off");
-    input = el("input");
-    input.type = "text";
-    input.maxLength = 500;
-    input.placeholder = "Ask a question...";
-    input.setAttribute("aria-label", "Your question");
-    sendBtn = el("button", null, "Send");
-    sendBtn.type = "submit";
-    form.appendChild(input);
-    form.appendChild(sendBtn);
+    if (!("IntersectionObserver" in window) || reduceMotion) {
+      items.forEach(function (el) { el.classList.add("in"); });
+      return;
+    }
+
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("in");
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+
+    items.forEach(function (el) { io.observe(el); });
+  }
+
+  /* ---------- Gallery filter and lightbox ---------- */
+  function initGallery() {
+    var figures = document.querySelectorAll(".gallery-grid figure");
+    if (!figures.length) return;
+
+    var buttons = document.querySelectorAll(".filter-btn");
+    buttons.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var f = btn.getAttribute("data-filter");
+        buttons.forEach(function (b) { b.classList.toggle("active", b === btn); });
+        figures.forEach(function (fig) {
+          var match = f === "all" || fig.getAttribute("data-cat") === f;
+          fig.classList.toggle("hidden", !match);
+        });
+      });
+    });
+
+    var box = document.createElement("div");
+    box.className = "lightbox";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    box.innerHTML = '<button aria-label="Close">&times;</button><div><img alt=""><p></p></div>';
+    document.body.appendChild(box);
+    var boxImg = box.querySelector("img");
+    var boxCap = box.querySelector("p");
+
+    function close() { box.classList.remove("open"); }
+    box.addEventListener("click", function (e) {
+      if (e.target === box || e.target.tagName === "BUTTON") close();
+    });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
+
+    figures.forEach(function (fig) {
+      fig.setAttribute("tabindex", "0");
+      function open() {
+        var img = fig.querySelector("img");
+        boxImg.src = img.src;
+        boxImg.alt = img.alt;
+        boxCap.textContent = fig.querySelector("figcaption").textContent;
+        box.classList.add("open");
+        box.querySelector("button").focus();
+      }
+      fig.addEventListener("click", open);
+      fig.addEventListener("keydown", function (e) { if (e.key === "Enter") open(); });
+    });
+  }
+
+  /* ---------- Booking form: save directly to Supabase and hand off to WhatsApp ---------- */
+  function initBookingForm() {
+    var form = document.getElementById("booking-form");
+    if (!form) return;
+    var notice = document.getElementById("form-notice");
+
+    // Pre-select an activity when arriving from an "Enquire" link.
+    var wanted = new URLSearchParams(window.location.search).get("activity");
+    if (wanted) {
+      var select = form.elements["activity"];
+      for (var i = 0; i < select.options.length; i++) {
+        if (select.options[i].value === wanted || select.options[i].text === wanted) {
+          select.selectedIndex = i;
+          break;
+        }
+      }
+    }
+
+    function fieldError(field, ok) {
+      field.classList.toggle("invalid", !ok);
+      var err = field.parentElement.querySelector(".error");
+      if (err) err.textContent = ok ? "" : (field.getAttribute("data-error") || "Please check this field.");
+      return ok;
+    }
+
     form.addEventListener("submit", function (e) {
       e.preventDefault();
-      send(input.value);
-    });
+      var valid = true;
+      form.querySelectorAll("[required]").forEach(function (f) {
+        var ok = f.value.trim() !== "";
+        if (f.type === "email" && ok) ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.value.trim());
+        if (f.type === "number" && ok) ok = Number(f.value) >= 1 && Number(f.value) <= 50;
+        valid = fieldError(f, ok) && valid;
+      });
+      if (!valid) {
+        notice.classList.remove("show");
+        var first = form.querySelector(".invalid");
+        if (first) first.focus();
+        return;
+      }
 
-    panel.appendChild(head);
-    panel.appendChild(log);
-    panel.appendChild(chips);
-    panel.appendChild(form);
+      // Open WhatsApp immediately so the browser does not block the new tab.
+      var v = function (name) { return (form.elements[name].value || "").trim(); };
+      if (v("date")) {
+        var today = new Date();
+        var todayText = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" +
+          String(today.getDate()).padStart(2, "0");
+        if (v("date") < todayText) {
+          notice.textContent = "Please choose today or a future date.";
+          notice.classList.add("show");
+          form.elements.namedItem("date").focus();
+          return;
+        }
+      }
+      if (v("website")) {
+        notice.textContent = "This request could not be submitted. Please try again or contact us on WhatsApp.";
+        notice.classList.add("show");
+        return;
+      }
+      if (v("name").length > 120 || v("email").length > 200 || v("phone").length > 40 || v("message").length > 2000) {
+        notice.textContent = "Please shorten one or more fields and try again.";
+        notice.classList.add("show");
+        return;
+      }
+      var msg = [
+        "Booking enquiry - Moyenda Tour Guide",
+        "Name: " + v("name"),
+        "Email: " + v("email"),
+        "Phone/WhatsApp: " + v("phone"),
+        "Activity: " + v("activity"),
+        "Destination: " + v("destination"),
+        "Preferred date: " + (v("date") || "Flexible"),
+        "Participants: " + v("participants"),
+        "Message: " + (v("message") || "-")
+      ].join("\n");
 
-    document.body.appendChild(panel);
-    document.body.appendChild(fab);
+      window.open("https://wa.me/" + CONFIG.whatsapp + "?text=" + encodeURIComponent(msg), "_blank", "noopener");
 
-    document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && panel.classList.contains("open")) toggle(false);
+      var client = window.moyendaSupabase;
+      if (!client) {
+        notice.textContent = "Your WhatsApp message is ready. Supabase is not configured, so the request was not saved online.";
+        notice.classList.add("show");
+        return;
+      }
+      notice.textContent = "Your enquiry is ready in WhatsApp. Saving your request...";
+      notice.classList.add("show");
+      client.from("bookings").insert({
+          full_name: v("name"),
+          email: v("email"),
+          phone: v("phone"),
+          activity: v("activity"),
+          destination: v("destination") || null,
+          tour_date: v("date") || null,
+          participants: Number(v("participants")),
+          message: v("message") || null
+        })
+        .then(function (result) {
+          if (result.error) throw result.error;
+          notice.textContent = "Your request has been received and is not confirmed until our team replies. Send the prepared WhatsApp message to check availability.";
+          form.reset();
+        })
+        .catch(function (error) {
+          notice.textContent = "Your WhatsApp message is ready, but your request could not be saved automatically. Please send the message to us so we can assist you. " +
+            (error.message || "");
+        });
     });
   }
 
+  /* ---------- General contact inquiries ---------- */
+  function initInquiryForm() {
+    var form = document.getElementById("inquiry-form");
+    if (!form) return;
+    var notice = document.getElementById("inquiry-notice");
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var value = function (name) { return (form.elements[name].value || "").trim(); };
+      if (!form.reportValidity()) return;
+      if (value("website")) {
+        notice.textContent = "This message could not be submitted. Please try again.";
+        notice.classList.add("show");
+        return;
+      }
+      if (!window.moyendaSupabase) {
+        notice.textContent = "The message could not be saved because Supabase is not configured. Please contact us by phone or WhatsApp.";
+        notice.classList.add("show");
+        return;
+      }
+      var submit = form.querySelector('button[type="submit"]');
+      submit.disabled = true;
+      notice.textContent = "Sending your message...";
+      notice.classList.add("show");
+      window.moyendaSupabase.from("customer_inquiries").insert({
+        name: value("name"),
+        email: value("email"),
+        phone: value("phone") || null,
+        subject: value("subject"),
+        message: value("message"),
+        status: "new"
+      }).then(function (result) {
+        if (result.error) throw result.error;
+        notice.textContent = "Thank you. Your message has been received.";
+        form.reset();
+      }).catch(function (error) {
+        notice.textContent = "Your message could not be sent. Please contact us by phone or WhatsApp. " + (error.message || "");
+      }).then(function () {
+        submit.disabled = false;
+      });
+    });
+  }
+
+  function initQuotationForm() {
+    var params = new URLSearchParams(window.location.search);
+    var panel = document.getElementById("quotation-panel");
+    var form = document.getElementById("quotation-form");
+    if (!panel || !form) return;
+    if (params.get("quote") === "1") {
+      panel.classList.remove("hidden");
+      form.elements.namedItem("item_type").value =
+        params.get("type") === "accommodation" ? "accommodation" : "package";
+      form.elements.namedItem("item_name").value = params.get("item") || "";
+      form.elements.namedItem("item_id").value = params.get("id") || "";
+      panel.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
+    }
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var notice = document.getElementById("quotation-notice");
+      if (!form.reportValidity()) return;
+      var value = function (name) { return (form.elements[name].value || "").trim(); };
+      if (value("website")) {
+        notice.textContent = "This request could not be submitted.";
+        notice.classList.add("show");
+        return;
+      }
+      var email = value("email");
+      var people = Number(value("people"));
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        notice.textContent = "Please enter a valid email address.";
+        notice.classList.add("show");
+        return;
+      }
+      if (!Number.isInteger(people) || people < 1 || people > 50) {
+        notice.textContent = "Please enter between 1 and 50 people.";
+        notice.classList.add("show");
+        return;
+      }
+      var client = window.moyendaSupabase;
+      if (!client) {
+        notice.textContent = "Supabase is not configured, so the quotation could not be saved.";
+        notice.classList.add("show");
+        return;
+      }
+      var submit = form.querySelector('button[type="submit"]');
+      submit.disabled = true;
+      notice.textContent = "Submitting your quotation request...";
+      notice.classList.add("show");
+      client.from("quotation_requests").insert({
+        full_name: value("full_name"),
+        email: email,
+        phone: value("phone"),
+        item_type: value("item_type"),
+        item_name: value("item_name") || null,
+        preferred_date: value("preferred_date") || null,
+        people: people,
+        requirements: value("requirements") || null,
+        package_id: value("item_type") === "package" ? (value("item_id") || null) : null,
+        accommodation_id: value("item_type") === "accommodation" ? (value("item_id") || null) : null
+      }).then(function (result) {
+        if (result.error) throw result.error;
+        notice.textContent = "Thank you. Your quotation request has been received.";
+        form.reset();
+      }).catch(function (error) {
+        notice.textContent = "Your quotation request could not be sent. " + (error.message || "Please try again.");
+      }).then(function () {
+        submit.disabled = false;
+      });
+    });
+  }
+
+  /* ---------- Light / dark theme switch ----------
+     Remembers the visitor's choice on this device (a display preference, not a login).
+     Without a choice, follows the device's light or dark setting. */
+  var THEME_KEY = "moyendaTheme";
+
+  function currentTheme() {
+    try {
+      var saved = localStorage.getItem(THEME_KEY);
+      if (saved === "light" || saved === "dark") return saved;
+    } catch (e) {}
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+
+  function applyTheme(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    var btn = document.getElementById("theme-toggle");
+    if (btn) {
+      var dark = theme === "dark";
+      btn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+      btn.setAttribute("title", dark ? "Switch to light mode" : "Switch to dark mode");
+      btn.textContent = dark ? "\u2600" : "\u263E";   // sun or moon
+    }
+  }
+
+  function initTheme() {
+    applyTheme(currentTheme());
+    var nav = document.querySelector("header .nav");
+    var toggle = document.getElementById("menu-toggle");
+    if (!nav || document.getElementById("theme-toggle")) return;
+    var btn = document.createElement("button");
+    btn.id = "theme-toggle";
+    btn.type = "button";
+    btn.className = "theme-toggle";
+    btn.addEventListener("click", function () {
+      var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+      applyTheme(next);
+    });
+    var actions = document.createElement("div");
+    actions.className = "nav-actions";
+    nav.insertBefore(actions, toggle || null);
+    actions.appendChild(btn);
+    if (toggle) actions.appendChild(toggle);
+    applyTheme(currentTheme());
+  }
+
+  /* ---------- Footer year ---------- */
+  function initYear() {
+    document.querySelectorAll(".year").forEach(function (el) {
+      el.textContent = new Date().getFullYear();
+    });
+  }
+
+  /* ---------- AI guide widget, loaded on every public page ---------- */
+  function initAiGuide() {
+    if (window.MOYENDA_API_ENABLED !== true) return;
+    var s = document.createElement("script");
+    s.src = "assets/js/ai-guide.js";
+    s.defer = true;
+    document.body.appendChild(s);
+  }
+
+  /* ---------- Instagram display, only on pages that contain an Instagram container ---------- */
+  function initInstagram() {
+    if (!document.querySelector("[data-instagram]")) return;
+    var s = document.createElement("script");
+    s.src = "assets/js/instagram.js";
+    s.defer = true;
+    document.body.appendChild(s);
+  }
+
+  function initFloatingActions() {
+    var style = document.createElement("style");
+    style.textContent =
+      ".wa-fab{position:fixed;right:20px;bottom:24px;z-index:112;width:56px;height:56px;border-radius:50%;background:#25D366;color:#fff;display:grid;place-items:center;box-shadow:0 12px 26px rgba(37,211,102,.42);text-decoration:none}" +
+      ".wa-fab svg{width:30px;height:30px;fill:currentColor}" +
+      "@media (min-width:1001px){.ai-fab{bottom:88px!important}.ai-panel{bottom:154px!important}}" +
+      "@media (max-width:1000px){.wa-fab{bottom:24px}}" +
+      "@media (prefers-reduced-motion:reduce){.wa-fab{transition:none}}";
+    document.head.appendChild(style);
+
+    function addWhatsApp(number) {
+      if (!number) return;
+      var link = document.createElement("a");
+      link.className = "wa-fab";
+      link.href = "https://wa.me/" + number + "?text=" + encodeURIComponent("Hello Moyenda Tour Guide, I would like to ask about a tour.");
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.setAttribute("aria-label", "Chat with Moyenda Tour Guide on WhatsApp");
+      link.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.15l-.3-.18-3 .78.79-2.87-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.25-.12-1.46-.72-1.69-.8-.22-.08-.39-.12-.55.12-.17.25-.63.8-.77.97-.14.17-.29.18-.54.06a6.7 6.7 0 0 1-2-1.23 7.5 7.5 0 0 1-1.38-1.72c-.14-.25 0-.38.11-.5.11-.11.25-.29.37-.43.12-.14.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.55-1.33-.75-1.82-.2-.47-.4-.41-.55-.42h-.47a.9.9 0 0 0-.65.3 2.74 2.74 0 0 0-.86 2.04c0 1.2.88 2.36 1 2.52.12.17 1.73 2.64 4.2 3.7 2.47 1.07 2.47.71 2.92.67.45-.04 1.46-.6 1.66-1.18.2-.58.2-1.07.14-1.18-.06-.12-.22-.18-.47-.3z"/></svg>';
+      document.body.appendChild(link);
+    }
+
+  }
+
+  /* ---------- Boot ---------- */
   document.addEventListener("DOMContentLoaded", function () {
-    build();
+    initAiGuide();
+    initInstagram();
+    initYear();
+    initTheme();
+    initNav();
+    initMobileBook();
+    initReveal();
+    initGallery();
+    initBookingForm();
+    initInquiryForm();
+    initQuotationForm();
+    initFloatingActions();
+    initLoader();
   });
 })();
