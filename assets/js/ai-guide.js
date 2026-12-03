@@ -214,7 +214,7 @@
     fab = el("button", "ai-fab");
     fab.setAttribute("aria-expanded", "false");
     fab.setAttribute("aria-controls", "ai-panel");
-    fab.innerHTML = '<span aria-hidden="true">&#9679;</span> Ask MOYENDA AI GUIDE';
+    fab.innerHTML = '<img src="assets/images/ai-guide-bot.jpg" alt="" aria-hidden="true" width="30" height="30" style="width:30px;height:30px;border-radius:50%;object-fit:cover;flex:0 0 30px;background:#fff"> Ask MOYENDA AI GUIDE';
     fab.addEventListener("click", function () { toggle(); });
 
     panel = el("div", "ai-panel");
