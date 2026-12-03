@@ -25,6 +25,38 @@
   }
 
   /* ---------------- Editable settings: logo, social links, footer, contact, accent colour ---------------- */
+  /* Founder profile on the About page: name, title, photo and biography from Business settings. */
+  function applyFounder(s) {
+    var name = String(s.founder_name || "").trim();
+    var title = String(s.founder_title || "").trim();
+    if (name) {
+      Array.prototype.forEach.call(document.querySelectorAll("[data-founder-name]"), function (e) { e.textContent = name; });
+    }
+    if (name || title) {
+      var caption = [name, title].filter(Boolean).join(" \u00B7 ");
+      Array.prototype.forEach.call(document.querySelectorAll("[data-founder-caption]"), function (e) { e.textContent = caption; });
+    }
+    var photo = safeImg(s.founder_photo_url);
+    if (photo) {
+      Array.prototype.forEach.call(document.querySelectorAll("[data-founder-photo]"), function (img) {
+        img.src = photo;
+        if (name) img.alt = name + (title ? ", " + title : "");
+      });
+    }
+    var box = document.querySelector("[data-founder-bio]");
+    if (box && s.founder_bio) {
+      box.textContent = "";
+      String(s.founder_bio).split(/\n\s*\n/).forEach(function (para) {
+        para = para.trim();
+        if (!para) return;
+        var p = document.createElement("p");
+        p.style.marginTop = "16px";
+        p.textContent = para;
+        box.appendChild(p);
+      });
+    }
+  }
+
   function applySettings() {
     return client.from("site_settings").select("key,value").then(function (result) {
       if (result.error) throw result.error;
@@ -35,6 +67,7 @@
       if (logo) {
         Array.prototype.forEach.call(document.querySelectorAll('img[src$="moyenda-logo.jpg"]'), function (img) { img.src = logo; });
       }
+      applyFounder(s);
       var hero = safeImg(s.home_hero_url);
       var heroImg = document.querySelector(".hero img.bg");
       if (hero && heroImg) heroImg.src = hero;
@@ -300,7 +333,52 @@
     });
   }
 
+  /* Activities page: published activities from the admin replace the default cards. */
+  function activityBlock(row, index) {
+    var block = el("div", "activity" + (index % 2 ? " reverse" : ""));
+    var src = (window.moyendaResolveImage ? window.moyendaResolveImage(row) : "") || safeImg(row.featured_image_url);
+    if (src) {
+      var img = el("img", "activity-img");
+      img.src = src; img.alt = row.name || ""; img.loading = "lazy";
+      block.appendChild(img);
+    }
+    var body = el("div");
+    body.appendChild(el("span", "eyebrow", "Activity " + (index + 1)));
+    body.appendChild(el("h2", null, row.name || ""));
+    if (row.summary) body.appendChild(el("p", null, row.summary));
+    else if (row.description) body.appendChild(el("p", null, row.description));
+    if (Array.isArray(row.tags) && row.tags.length) {
+      var tags = el("div", "destinations");
+      row.tags.forEach(function (tag) { tags.appendChild(el("span", "tag", tag)); });
+      body.appendChild(tags);
+    }
+    var cta = el("a", "btn btn-green", "Enquire About This Tour");
+    cta.href = "contact.html?activity=" + encodeURIComponent(row.name || "");
+    body.appendChild(cta);
+    block.appendChild(body);
+    return block;
+  }
+
+  function applyActivities() {
+    var old = Array.prototype.slice.call(document.querySelectorAll(".activity"));
+    if (!old.length || !client) return Promise.resolve();
+    return client.from("activities")
+      .select("name,slug,category,summary,description,tags,card_image_url,featured_image_url,image_url,image_path,sort_order,featured")
+      .eq("status", "published").order("sort_order", { ascending: true })
+      .then(function (result) {
+        if (result.error) throw result.error;
+        var rows = result.data || [];
+        if (!rows.length) return;
+        var holder = el("div");
+        holder.setAttribute("data-activities-list", "");
+        rows.forEach(function (row, i) { holder.appendChild(activityBlock(row, i)); });
+        old[0].parentNode.insertBefore(holder, old[0]);
+        old.forEach(function (node) { if (node.parentNode) node.parentNode.removeChild(node); });
+      });
+  }
+
   function start() {
+    applyActivities().catch(function (e) { console.warn("Activities not applied:", e && e.message); });
     applySettings().catch(function (e) { console.warn("Settings not applied:", e && e.message); });
     var guides = document.querySelector("[data-guides]");
     if (guides) renderGuides(guides).catch(function (e) {
