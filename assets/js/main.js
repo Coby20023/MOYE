@@ -1,4 +1,4 @@
-B/* Moyenda Tour Guide, shared behaviour for all pages */
+/* Moyenda Tour Guide, shared behaviour for all pages */
 (function () {
   "use strict";
 
