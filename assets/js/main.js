@@ -128,7 +128,13 @@
     if (/contact\.html$/.test(window.location.pathname)) return;
     var bar = document.createElement("div");
     bar.className = "mobile-book";
-    bar.innerHTML = '<a class="btn btn-gold" href="contact.html">Book Your Adventure</a>';
+    bar.innerHTML =
+      '<div class="mobile-book-group">' +
+        '<a class="mobile-book-btn" href="contact.html">Book Your Adventure</a>' +
+        '<a class="mobile-wa-btn" href="https://wa.me/' + CONFIG.whatsapp + '" target="_blank" rel="noopener" aria-label="Chat with Moyenda Tour Guide on WhatsApp">' +
+          '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 00-8.6 15.1L2 22l4.98-1.3A10 10 0 1012 2zm0 18.2a8.2 8.2 0 01-4.2-1.15l-.3-.18-2.95.77.79-2.87-.2-.3A8.2 8.2 0 1112 20.2zm4.5-6.1c-.25-.12-1.46-.72-1.69-.8-.22-.08-.39-.12-.55.12-.17.25-.63.8-.77.97-.14.17-.29.18-.54.06a6.7 6.7 0 01-2-1.23 7.5 7.5 0 01-1.38-1.72c-.14-.25 0-.38.11-.5.11-.11.25-.29.37-.43.12-.14.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.55-1.33-.75-1.82-.2-.47-.4-.41-.55-.42h-.47a.9.9 0 00-.65.3 2.74 2.74 0 00-.86 2.04c0 1.2.88 2.36 1 2.52.12.17 1.73 2.64 4.2 3.7 2.47 1.07 2.47.71 2.92.67.45-.04 1.46-.6 1.66-1.18.2-.58.2-1.07.14-1.18-.06-.12-.22-.18-.47-.3z"/></svg>' +
+        '</a>' +
+      '</div>';
     document.body.appendChild(bar);
   }
 
