@@ -1,0 +1,13 @@
+{
+  "name": "moyenda-tour-guide-api",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Portable Node API service for the Moyenda Tour Guide static website",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node api-server/server.js",
+    "test": "node scripts/static-audit.js && node scripts/ai-assistant-tests.js"
+  }
+}
