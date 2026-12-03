@@ -1815,8 +1815,10 @@
       textField(social, "tiktok_url", "TikTok");
       textField(social, "youtube_url", "YouTube");
 
-  
-    form.appendChild(el("h3", "settings-group", "Website images"));
+      form.appendChild(el("h3", "settings-group", "Website images"));
+
+
+
       var logoUp = window.MoyendaUploader.create({
         client: client, bucket: storageBucket, folder: "site", label: "Website logo",
         hint: "Square or wide logo. JPG, PNG or WebP \u00B7 max 5 MB", value: current.logo_url || null
@@ -2105,3 +2107,16 @@
   }
 
 })();
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                 
