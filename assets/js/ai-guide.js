@@ -21,7 +21,7 @@
 
   var css = [
     ".ai-fab{position:fixed;right:20px;bottom:24px;z-index:110;display:flex;align-items:center;gap:10px;",
-    "background:#EB2F33;color:#fff;border:0;border-radius:999px;padding:14px 20px;font:700 15px/1 system-ui,sans-serif;",
+    "background:#EB2F33;color:#fff;border:0;border-radius:50%;width:60px;height:60px;padding:0;font:700 15px/1 system-ui,sans-serif;",
     "cursor:pointer;box-shadow:0 14px 30px rgba(235,47,51,.4);transition:transform .25s}",
     ".ai-fab:hover{transform:translateY(-3px)}",
     ".ai-fab:focus-visible{outline:3px solid #2C99D6;outline-offset:3px}",
@@ -214,7 +214,8 @@
     fab = el("button", "ai-fab");
     fab.setAttribute("aria-expanded", "false");
     fab.setAttribute("aria-controls", "ai-panel");
-    fab.innerHTML = '<img src="assets/images/ai-guide-bot.jpg" alt="" aria-hidden="true" width="30" height="30" style="width:30px;height:30px;border-radius:50%;object-fit:cover;flex:0 0 30px;background:#fff"> Ask MOYENDA AI GUIDE';
+    fab.setAttribute("aria-label", "Ask MOYENDA AI GUIDE");
+    fab.innerHTML = '<img src="assets/images/ai-guide-bot.jpg" alt="" aria-hidden="true" width="44" height="44" style="width:44px;height:44px;border-radius:50%;object-fit:cover;background:#fff">';
     fab.addEventListener("click", function () { toggle(); });
 
     panel = el("div", "ai-panel");
