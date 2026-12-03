@@ -89,8 +89,16 @@ section { padding: 96px 0; }
 }
 .btn:hover { transform: translateY(-2px); }
 .btn:focus-visible, a:focus-visible, button:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
-.btn-gold, .btn-red { background: var(--accent); color: var(--white); box-shadow: 0 10px 24px rgba(235, 47, 51, .35); }
-.btn-gold:hover, .btn-red:hover { background: var(--accent-dark); box-shadow: 0 14px 30px rgba(235, 47, 51, .45); }
+.btn-gold, .btn-red {
+  background: #2C99D6;
+  color: #FFFFFF;
+  box-shadow: 0 10px 24px rgba(44, 153, 214, .25);
+}
+
+.btn-gold:hover, .btn-red:hover {
+  background: #1C6F9E;
+  box-shadow: 0 14px 30px rgba(44, 153, 214, .35);
+}
 .btn-outline { border-color: var(--white); color: var(--white); background: transparent; }
 .btn-outline:hover { background: var(--white); color: var(--navy); }
 .btn-green, .btn-blue { background: var(--primary); color: var(--white); }
