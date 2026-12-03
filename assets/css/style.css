@@ -3,28 +3,31 @@
    Primary #2C99D6 (sky blue), background #F8FAFC (cloud white),
    accent #EB2F33 (scarlet red CTAs), text dark navy.
    ========================================================= */
-:root {
-  /* Light theme: warm cream, editorial */
-  --primary: #2C99D6;
-  --primary-dark: #1C6F9E;
-  --primary-soft: #EAF4FA;
-  --bg: #FAF6EE;
-  --surface: #FFFDF8;
-  --header-bg: rgba(250, 246, 238, 0.94);
-  --accent: #EB2F33;
-  --accent-dark: #C81E22;
-  --band: #0E1B2C;          /* dark bands (hero, footer, call-to-action) stay dark in both themes */
-  --navy: #0E1B2C;          /* headings */
-  --navy-2: #1E2D40;        /* nav and body emphasis */
-  --ink: #17212E;
-  --muted: #5B6578;
-  --line: #E4DDCD;
-  --white: #FFFFFF;
-  --radius: 18px;
-  --shadow-sm: 0 4px 14px rgba(14, 27, 44, 0.08);
-  --shadow: 0 18px 40px rgba(14, 27, 44, 0.14);
-  --ease: cubic-bezier(.2, .7, .2, 1);
-  color-scheme: light;
+:root[data-theme="dark"] {
+  --primary: #4DB2E8;
+  --primary-dark: #8FD0F2;
+  --primary-soft: #14283B;
+
+  --bg: #0A1420;
+  --surface: #12202F;
+  --header-bg: rgba(10, 20, 32, 0.94);
+
+  --accent: #F0494D;
+  --accent-dark: #FF6A6D;
+
+  --band: #060D16;
+
+  --navy: #F2F5F8;
+  --navy-2: #DCE4EE;
+  --ink: #E6ECF3;
+  --muted: #A7B5C6;
+
+  --line: #22344A;
+
+  --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.35);
+  --shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+
+  color-scheme: dark;
 }
 /* Dark theme: applied when the visitor chooses dark, or their device prefers it and they haven't chosen */
 :root[data-theme="dark"] {
