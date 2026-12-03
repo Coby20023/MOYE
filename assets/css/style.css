@@ -234,8 +234,8 @@ header {
 .panel .lead { font-size: 1.02rem; }
 .founder-portrait { margin: 0; text-align: center; }
 .founder-photo {
-  display: block; width: 100%; max-width: 380px; height: min(72vh, 620px); margin: 0 auto;
-  object-fit: contain; border-radius: var(--radius); background: var(--primary-soft); box-shadow: var(--shadow);
+  display: block; width: 100%; max-width: 380px; height: auto; max-height: min(72vh, 620px); margin: 0 auto;
+  object-fit: cover; object-position: center top; border-radius: var(--radius); box-shadow: var(--shadow);
 }
 .founder-portrait figcaption { margin-top: 12px; color: var(--muted); font-weight: 600; }
 .feature { border-top: 3px solid var(--accent); padding-top: 22px; }
