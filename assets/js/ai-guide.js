@@ -20,10 +20,10 @@
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   var css = [
-    ".ai-fab{position:fixed;right:20px;bottom:24px;z-index:110;display:flex;align-items:center;gap:10px;",
+    ".ai-fab{position:fixed;right:20px;bottom:88px;z-index:110;display:flex;align-items:center;justify-content:center;gap:10px;",
     "background:#EB2F33;color:#fff;border:0;border-radius:50%;width:60px;height:60px;padding:0;font:700 15px/1 system-ui,sans-serif;",
     "cursor:pointer;box-shadow:0 14px 30px rgba(235,47,51,.4);transition:transform .25s}",
-    ".ai-fab:hover{transform:translateY(-3px)}",
+    "@media (hover:hover){.ai-fab:hover{transform:translateY(-3px)}}",
     ".ai-fab:focus-visible{outline:3px solid #2C99D6;outline-offset:3px}",
     ".ai-panel{position:fixed;right:20px;bottom:90px;z-index:111;width:min(380px,calc(100vw - 40px));height:min(560px,70vh);",
     "background:#fff;border-radius:18px;box-shadow:0 24px 60px rgba(14,27,44,.28);display:none;flex-direction:column;overflow:hidden;font-family:system-ui,sans-serif}",
@@ -215,7 +215,7 @@
     fab.setAttribute("aria-expanded", "false");
     fab.setAttribute("aria-controls", "ai-panel");
     fab.setAttribute("aria-label", "Ask MOYENDA AI GUIDE");
-    fab.innerHTML = '<img src="assets/images/ai-guide-bot.jpg" alt="" aria-hidden="true" width="44" height="44" style="width:44px;height:44px;border-radius:50%;object-fit:cover;background:#fff">';
+    fab.innerHTML = '<img src="assets/images/ai-guide-bot.jpeg" alt="" aria-hidden="true" width="44" height="44" style="width:44px;height:44px;border-radius:50%;object-fit:cover;background:#fff">';
     fab.addEventListener("click", function () { toggle(); });
 
     panel = el("div", "ai-panel");
