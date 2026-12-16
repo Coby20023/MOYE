@@ -1259,15 +1259,6 @@
         else if (type === "array") body[name] = value ? value.split(",").map(function (item) { return item.trim(); }).filter(Boolean) : [];
         else body[name] = value === "" ? null : value;
       });
-      if (Object.prototype.hasOwnProperty.call(body, "slug")) {
-        /* use the typed slug, or build one from the name/title; then check it before anything is saved */
-        body.slug = slugify(body.slug || body.name || body.title || "");
-        if (!/^[a-z0-9-]{3,120}$/.test(body.slug)) {
-          message.className = "admin-msg err";
-          message.textContent = "The web address (slug) must be 3 to 120 characters and use only lowercase letters, numbers and hyphens. Try a longer or different name.";
-          return;
-        }
-      }
       if (tableName === "blog_posts" && body.status === "published" && !body.published_at) body.published_at = new Date().toISOString();
       if (row && Object.prototype.hasOwnProperty.call(row, "updated_at")) body.updated_at = new Date().toISOString();
       save.disabled = true;
@@ -1290,28 +1281,7 @@
           cancel.disabled = false;
         });
     });
-    var nameField = form.elements.namedItem("name") || form.elements.namedItem("title");
-    var slugField = form.elements.namedItem("slug");
-    if (nameField && slugField && !slugField.value) {
-      nameField.addEventListener("input", function () {
-        if (!slugField.dataset.edited) slugField.value = slugify(nameField.value);
-      });
-      slugField.addEventListener("input", function () { slugField.dataset.edited = "1"; });
-    }
     content.appendChild(form);
-  }
-
-  /* Turns any text into a slug that matches the database rule ^[a-z0-9-]{3,120}$ */
-  function slugify(text) {
-    return String(text || "")
-      .normalize("NFKD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase()
-      .replace(/['\u2019]/g, "")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 120)
-      .replace(/-+$/g, "");
   }
 
   /* Uploads pending images first, then writes the record. If an upload fails, the record is not touched. */
@@ -1825,4 +1795,328 @@
       var contact = group("Contact details");
       textField(contact, "business_email", "Business email", { type: "email" });
       textField(contact, "business_phone", "Phone");
-      
+      textField(contact, "whatsapp_number", "WhatsApp number (digits only, with country code)");
+      textField(contact, "business_address", "Address / location", { full: true });
+
+      var brand = group("Branding and footer");
+      textField(brand, "site_name", "Website name");
+      textField(brand, "tagline", "Tagline");
+      textField(brand, "accent_color", "Accent colour (hex, optional, e.g. #EB2F33)", { placeholder: "#EB2F33" });
+      textField(brand, "footer_text", "Footer text", { full: true, max: 300 });
+
+      var founder = group("Founder profile (shown on the About page)");
+      textField(founder, "founder_name", "Founder name");
+      textField(founder, "founder_title", "Title (e.g. Founder and Tour Guide)");
+      textField(founder, "founder_bio", "Biography (leave a blank line between paragraphs)", { full: true, multiline: true, max: 2500 });
+      var social = group("Social media links (full https:// addresses)");
+      textField(social, "instagram_url", "Instagram", { placeholder: "https://www.instagram.com/..." });
+      textField(social, "facebook_url", "Facebook", { placeholder: "https://www.facebook.com/..." });
+      textField(social, "x_url", "X (Twitter)");
+      textField(social, "tiktok_url", "TikTok");
+      textField(social, "youtube_url", "YouTube");
+
+      form.appendChild(el("h3", "settings-group", "Website images"));
+
+
+
+      var logoUp = window.MoyendaUploader.create({
+        client: client, bucket: storageBucket, folder: "site", label: "Website logo",
+        hint: "Square or wide logo. JPG, PNG or WebP \u00B7 max 5 MB", value: current.logo_url || null
+      });
+      var heroUp = window.MoyendaUploader.create({
+        client: client, bucket: storageBucket, folder: "site", label: "Homepage hero image (the large photo at the top of the home page)",
+        value: current.home_hero_url || null
+      });
+      form.appendChild(logoUp.element);
+      form.appendChild(heroUp.element);
+      var founderUp = window.MoyendaUploader.create({
+        client: client, bucket: storageBucket, folder: "site", label: "Founder photo",
+        hint: "Portrait photo. JPG, PNG or WebP \u00B7 max 5 MB", value: current.founder_photo_url || null
+      });
+      form.appendChild(founderUp.element);
+
+      var priceRow = el("label", "full");
+      priceRow.className = "switch-row";
+      var priceToggle = el("input"); priceToggle.type = "checkbox"; priceToggle.name = "show_public_prices";
+      priceToggle.checked = String(current.show_public_prices || "true").toLowerCase() !== "false";
+      priceToggle.disabled = !canWrite();
+      var priceText = el("span");
+      priceText.textContent = priceToggle.checked ? "Show public prices" : "Hide public prices";
+      priceToggle.addEventListener("change", function () {
+        priceText.textContent = priceToggle.checked ? "Show public prices" : "Hide public prices";
+      });
+      priceRow.appendChild(priceToggle);
+      priceRow.appendChild(priceText);
+      form.appendChild(priceRow);
+      form.appendChild(el("p", "form-note", "Homepage headings and intro text are edited under \u201CWebsite content\u201D."));
+
+      var message = el("div", "admin-msg");
+      message.setAttribute("role", "status");
+      var save = el("button", "btn btn-gold", "Save settings"); save.type = "submit"; save.style.marginTop = "18px"; save.disabled = !canWrite();
+      form.appendChild(save); form.appendChild(message);
+
+      function upsert(key, value) {
+        /* An empty value is stored as "" (works for editors and owners; the site treats "" as not set). */
+        return client.from("site_settings").upsert({ key: key, value: value || "", updated_at: new Date().toISOString() }, { onConflict: "key" })
+          .then(function (r) { if (r.error) throw r.error; });
+      }
+
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var problems = [];
+        ["instagram_url", "facebook_url", "x_url", "tiktok_url", "youtube_url"].forEach(function (key) {
+          var value = form.elements.namedItem(key).value.trim();
+          if (value && !/^https:\/\/[^\s]+$/i.test(value)) problems.push(key.replace("_url", "") + " link must start with https://");
+        });
+        var accent = form.elements.namedItem("accent_color").value.trim();
+        if (accent && !/^#[0-9a-f]{6}$/i.test(accent)) problems.push("Accent colour must look like #EB2F33");
+        var wa = form.elements.namedItem("whatsapp_number").value.trim();
+        if (wa && !/^\d{7,15}$/.test(wa)) problems.push("WhatsApp number must be digits only, 7 to 15 digits");
+        if (problems.length) { message.className = "admin-msg err"; message.textContent = problems.join(". ") + "."; return; }
+        save.disabled = true;
+        message.className = "admin-msg";
+        message.textContent = logoUp.hasPending() || heroUp.hasPending() || founderUp.hasPending() ? "Uploading images\u2026" : "Saving\u2026";
+        Promise.all([logoUp.commit(), heroUp.commit(), founderUp.commit()]).then(function (urls) {
+          var jobs = textKeys.map(function (key) { return upsert(key, form.elements.namedItem(key).value.trim()); });
+          jobs.push(upsert("logo_url", urls[0]));
+          jobs.push(upsert("home_hero_url", urls[1]));
+          jobs.push(upsert("founder_photo_url", urls[2]));
+          jobs.push(upsert("show_public_prices", priceToggle.checked ? "true" : "false"));
+          return Promise.all(jobs);
+        }).then(function () {
+          message.className = "admin-msg ok"; message.textContent = "Settings saved. The public website uses them on the next page load.";
+        }).catch(function (error) {
+          message.className = "admin-msg err"; message.textContent = errorText(error);
+        }).then(function () { save.disabled = !canWrite(); });
+      });
+      content.appendChild(form);
+    });
+  }
+
+  /* ---- Page backgrounds: stored in site_settings as bg_<page> (JSON text) ---- */
+  var BG_PAGES = [
+    ["all", "All pages (default)"], ["index", "Home"], ["about", "About"], ["activities", "Activities"],
+    ["destinations", "Destinations"], ["packages", "Packages"], ["accommodation", "Accommodation"],
+    ["gallery", "Gallery"], ["blog", "Blog"], ["article", "Blog article"], ["contact", "Contact"],
+    ["hiking", "Hiking"], ["game-drive", "Game drive"], ["lake-malawi", "Lake Malawi"],
+    ["instagram", "Instagram"], ["privacy", "Privacy"], ["terms", "Terms"], ["404", "404 page"]
+  ];
+  var BG_IMAGE_RE = /^assets\/images\/[A-Za-z0-9][A-Za-z0-9._-]{0,180}\.(?:avif|gif|jpe?g|png|svg|webp)$/i;
+
+  function parseBg(value) {
+    if (value && typeof value === "object") return value;
+    try { return JSON.parse(value) || {}; } catch (e) { return {}; }
+  }
+
+  function saveBg(key, data) {
+    return client.from("site_settings").upsert({
+      key: "bg_" + key, value: JSON.stringify(data), updated_at: new Date().toISOString()
+    }, { onConflict: "key" }).then(function (r) { if (r.error) throw r.error; });
+  }
+
+  function renderBackgrounds(content) {
+    var keys = BG_PAGES.map(function (page) { return "bg_" + page[0]; });
+    return client.from("site_settings").select("key,value").in("key", keys).then(function (result) {
+      if (result.error) throw result.error;
+      var saved = {};
+      (result.data || []).forEach(function (row) { saved[row.key] = parseBg(row.value); });
+      content.textContent = "";
+      content.appendChild(el("h2", null, "Page backgrounds"));
+      content.appendChild(el("p", "form-note", "Set a colour and/or image for each page. A page's own setting overrides \"All pages\". Images: JPEG, PNG, WebP or AVIF, max 5 MB."));
+      BG_PAGES.forEach(function (page) {
+        content.appendChild(backgroundRow(page[0], page[1], saved["bg_" + page[0]] || {}));
+      });
+    });
+  }
+
+  function backgroundRow(key, label, current) {
+    var box = el("div");
+    box.style.cssText = "border:1.5px solid var(--line);border-radius:12px;padding:16px;margin-top:14px";
+    box.appendChild(el("strong", null, label));
+    if (key !== "all") {
+      var open = el("a", "card-link", "  Open page \u2197");
+      open.href = key + ".html"; open.target = "_blank"; open.rel = "noopener";
+      box.appendChild(open);
+    }
+    var form = el("div", "admin-form");
+    var grid = el("div", "field-grid");
+
+    var colorLabel = el("label");
+    colorLabel.appendChild(document.createTextNode("Background colour"));
+    var color = el("input"); color.type = "color";
+    color.value = /^#[0-9a-f]{6}$/i.test(current.color || "") ? current.color : "#ffffff";
+    colorLabel.appendChild(color);
+    grid.appendChild(colorLabel);
+
+    var useLabel = el("label");
+    useLabel.style.cssText = "display:flex;align-items:center;gap:8px;align-self:end";
+    var useColor = el("input"); useColor.type = "checkbox"; useColor.style.width = "auto";
+    useColor.checked = Boolean(current.color);
+    useLabel.appendChild(useColor);
+    useLabel.appendChild(document.createTextNode("Use this colour"));
+    grid.appendChild(useLabel);
+
+    var pathLabel = el("label");
+    pathLabel.appendChild(document.createTextNode("Image path (assets/images/...)"));
+    var imagePath = el("input"); imagePath.type = "text"; imagePath.maxLength = 200;
+    imagePath.value = current.image_path || "";
+    pathLabel.appendChild(imagePath);
+    grid.appendChild(pathLabel);
+
+    var bgUploader = window.MoyendaUploader.create({
+      client: client, bucket: storageBucket, folder: "backgrounds", label: "Or upload a background image",
+      value: current.image_url || (current.storage_path ? publicUrlFor(current.storage_path) : null)
+    });
+    var uploadHolder = el("div", "full");
+    uploadHolder.appendChild(bgUploader.element);
+    grid.appendChild(uploadHolder);
+
+    var removeImg = el("input"); removeImg.type = "checkbox"; removeImg.style.width = "auto";
+    if (current.image_path) {
+      var removeLabel = el("label", "full");
+      removeLabel.style.cssText = "display:flex;align-items:center;gap:8px";
+      removeLabel.appendChild(removeImg);
+      removeLabel.appendChild(document.createTextNode("Remove the current image"));
+      grid.appendChild(removeLabel);
+    }
+    form.appendChild(grid);
+
+    var msg = el("div", "admin-msg");
+    var save = el("button", "btn btn-gold", "Save"); save.type = "button"; save.style.marginTop = "14px";
+    var reset = el("button", "mini", "Reset"); reset.type = "button"; reset.style.marginLeft = "10px";
+    if (!canWrite()) { save.hidden = true; reset.hidden = true; }
+    form.appendChild(save); form.appendChild(reset); form.appendChild(msg);
+
+    function fail(text) { msg.className = "admin-msg err"; msg.textContent = text; }
+
+    save.addEventListener("click", function () {
+      var data = {};
+      if (useColor.checked) data.color = color.value;
+      var path = imagePath.value.trim();
+      if (path && !removeImg.checked && !bgUploader.hasPending() && !BG_IMAGE_RE.test(path)) {
+        return fail("Image path must look like assets/images/photo.jpg");
+      }
+      save.disabled = true;
+      msg.className = "admin-msg"; msg.textContent = bgUploader.hasPending() ? "Uploading image\u2026" : "Saving\u2026";
+      bgUploader.commit().then(function (url) {
+        if (url && /^https:\/\//i.test(url) && !removeImg.checked) data.image_url = url;
+        else if (path && !removeImg.checked) data.image_path = path;
+        else if (!removeImg.checked && !url && current.image_path && !path) { /* image path cleared on purpose */ }
+        return saveBg(key, data);
+      }).then(function () { showTab("backgrounds"); })
+        .catch(function (error) { fail(errorText(error)); save.disabled = false; });
+    });
+
+    reset.addEventListener("click", function () {
+      if (!window.confirm("Remove the background for " + label + "?")) return;
+      saveBg(key, {}).then(function () { showTab("backgrounds"); })
+        .catch(function (error) { fail(errorText(error)); });
+    });
+
+    box.appendChild(form);
+    return box;
+  }
+
+  function patch(table, id, body, button) {
+    button.disabled = true;
+    if (Object.prototype.hasOwnProperty.call(body, "updated_at")) body.updated_at = new Date().toISOString();
+    client.from(table).update(body).eq("id", id).then(function (result) {
+      if (result.error) throw result.error;
+      button.textContent = "Saved";
+      refreshBadges();
+      window.setTimeout(function () { button.textContent = "Save"; button.disabled = false; }, 1200);
+    }).catch(function (error) {
+      window.alert(errorText(error));
+      button.disabled = false;
+    });
+  }
+
+  function canWrite() {
+    return state.role === "owner" || state.role === "editor";
+  }
+
+  function currentTab(table) {
+    var map = {
+      packages: "packages", accommodation: "accommodation", destinations: "destinations",
+      activities: "activities", gallery_items: "gallery", website_content: "website-content",
+      blog_posts: "blog", faq_entries: "faq", customers: "customers",
+      tour_guides: "guides", vehicles: "vehicles", payments: "payments",
+      expenses: "expenses", reviews: "reviews", campaigns: "campaigns",
+      quotations: "quotes", notifications: "notifications"
+    };
+    return map[table] || "overview";
+  }
+
+  function statusSelect(options, value) {
+    var select = el("select");
+    options.forEach(function (option) {
+      var node = el("option", null, option); node.value = option; node.selected = option === value;
+      select.appendChild(node);
+    });
+    return select;
+  }
+
+  function headRow(labels) {
+    var row = el("tr");
+    labels.forEach(function (label) { row.appendChild(el("th", null, label)); });
+    var head = el("thead"); head.appendChild(row);
+    return head;
+  }
+
+  function cell(value) {
+    return el("td", null, value === null || value === undefined ? "" : String(value));
+  }
+
+  function wrap(node) {
+    var wrapper = el("div", "table-wrap");
+    wrapper.style.overflowX = "auto";
+    wrapper.appendChild(node);
+    return wrapper;
+  }
+
+  function toLocalInput(value) {
+    var date = new Date(value);
+    if (isNaN(date)) return "";
+    var pad = function (number) { return (number < 10 ? "0" : "") + number; };
+    return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate()) +
+      "T" + pad(date.getHours()) + ":" + pad(date.getMinutes());
+  }
+
+  if (!client) {
+    $("login-msg").textContent = window.moyendaSupabaseConfigError ?
+      errorText(window.moyendaSupabaseConfigError) :
+      "Supabase is not configured. Set the project URL and public key in assets/js/app.js.";
+  } else {
+    client.auth.onAuthStateChange(function (event, session) {
+      if (event === "SIGNED_OUT") {
+        showLogin("Your Supabase session has ended. Please sign in again.");
+      } else if (event === "TOKEN_REFRESHED" && session) {
+        window.setTimeout(function () {
+          verifyAdmin(session).catch(function () {
+            showLogin("Your admin access could not be verified. Please sign in again.");
+          });
+        }, 0);
+      }
+    });
+    client.auth.getSession().then(function (result) {
+      if (result.error) throw result.error;
+      if (result.data.session) return verifyAdmin(result.data.session);
+    }).catch(function (error) {
+      showLogin("Could not verify your session: " + errorText(error));
+    });
+  }
+
+})();
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                 
