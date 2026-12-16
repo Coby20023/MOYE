@@ -33,7 +33,7 @@
   var MESSAGES = {
     not_configured: ["Instagram is not connected yet.",
       "Once the Moyenda Instagram account is connected, its latest posts appear here automatically."],
-    pending: ["Posts are being prepared.", "Recent posts will appear here after the next synchronisation."],
+    pending: ["No Instagram posts yet.", "Instagram posts will appear here once they are synced."],
     token_expired: ["Instagram needs to be reconnected.",
       "The access token has expired, so the newest posts cannot be loaded. The most recent saved posts are shown."],
     error: ["Instagram is temporarily unavailable.",
@@ -78,7 +78,7 @@
     a.setAttribute("aria-label", "View this post on Instagram");
 
     var thumb = el("div", "ig-thumb");
-    var src = item.thumbnail_url || item.media_url;
+    var src = item.media_type === "VIDEO" ? item.thumbnail_url : item.media_url;
     if (src) {
       var img = el("img");
       img.src = src;
