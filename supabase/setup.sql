@@ -8,6 +8,10 @@ alter table public.packages
 alter table public.accommodation
   add column if not exists image_path text;
 
+alter table public.blog_posts
+  add column if not exists image_url text,
+  add column if not exists author_name text;
+
 create table if not exists public.destinations (
   id          uuid primary key default gen_random_uuid(),
   created_at  timestamptz not null default now(),
@@ -541,9 +545,16 @@ alter table public.site_settings add constraint site_settings_key_check check (
     'business_email','business_phone','business_address','whatsapp_number','show_public_prices',
     'site_name','tagline','logo_url','home_hero_url','home_about_url',
     'facebook_url','instagram_url','tiktok_url','youtube_url','x_url',
-    'footer_text','accent_color'
+    'footer_text','accent_color','chatbot_enabled'
   ) or key like 'bg\_%'
 );
+
+insert into public.site_settings (key, value) values ('chatbot_enabled', 'true')
+on conflict (key) do nothing;
+
+drop policy if exists "public read chatbot setting" on public.site_settings;
+create policy "public read chatbot setting" on public.site_settings
+  for select to anon, authenticated using (key = 'chatbot_enabled');
 
 -- Background settings store a small JSON document with an image URL, so allow longer values.
 do $$
@@ -577,6 +588,6 @@ create policy "editors upload Moyenda gallery files" on storage.objects
       -- legacy gallery/background uploads sit at the bucket root; new uploads use a known folder
       array_length(storage.foldername(name), 1) is null
       or (storage.foldername(name))[1] in
-         ('destinations','packages','guides','gallery','backgrounds','site','activities','accommodation','blog')
+         ('destinations','packages','guides','gallery','backgrounds','site','activities','accommodation','blog','stories')
     )
   );

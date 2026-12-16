@@ -178,9 +178,13 @@
       order: "created_at"
     },
     blog_posts: {
-      label: "Blog post",
-      columns: ["title", "slug", "status", "published_at"],
-      fields: { title: "text", slug: "text", excerpt: "long", body: "long", status: "enum:draft,published", published_at: "timestamp" },
+      label: "Story",
+      columns: ["title", "author_name", "status", "published_at"],
+      fields: { title: "text", slug: "text", author_name: "text", excerpt: "long", body: "long", status: "enum:draft,published", published_at: "timestamp" },
+      labels: { slug: "web address (created from the title if empty)", author_name: "author name (optional)", body: "story text", excerpt: "short summary shown on the list" },
+      images: [{ field: "image_url", label: "Cover image (optional)", folder: "stories" }],
+      defaults: { status: "draft" },
+      help: "Write a title, a short summary and the story. Add a cover image if you have one. The web address is created from the title. Set Status to published to show it on the Stories page.",
       order: "created_at"
     },
     faq_entries: {
@@ -302,7 +306,7 @@
     { id: "gallery", label: "Gallery", icon: icon("image"), render: function (c) { return renderContent(c, "gallery_items"); } },
     { id: "website-content", label: "Website content", icon: icon("text"), render: function (c) { return renderContent(c, "website_content"); } },
     { id: "backgrounds", label: "Page backgrounds", icon: icon("palette"), render: renderBackgrounds },
-    { id: "blog", label: "Blog", icon: icon("news"), render: function (c) { return renderContent(c, "blog_posts"); } },
+    { id: "blog", label: "Stories", icon: icon("news"), render: function (c) { return renderContent(c, "blog_posts"); } },
     { id: "faq", label: "FAQ approval", icon: icon("help"), render: function (c) { return renderContent(c, "faq_entries"); } },
     { id: "unanswered", label: "Unanswered", icon: icon("alert"), render: renderUnanswered },
     { id: "conversations", label: "Conversations", icon: icon("chat"), render: renderConversations },

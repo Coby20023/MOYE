@@ -33,6 +33,20 @@
     return isNaN(d) ? "" : d.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
   }
 
+  function httpsUrl(value) {
+    return typeof value === "string" && /^https:\/\/[^\s"'<>]+$/i.test(value);
+  }
+
+  function remoteImage(container, url, alt) {
+    if (!httpsUrl(url)) return;
+    var image = el("img", "card-img");
+    image.src = url;
+    image.alt = alt || "";
+    image.loading = "lazy";
+    image.decoding = "async";
+    container.appendChild(image);
+  }
+
   function localImage(container, path, alt) {
     if (typeof path !== "string" ||
         !/^assets\/images\/[A-Za-z0-9][A-Za-z0-9._-]{0,180}\.(?:avif|gif|jpe?g|png|svg|webp)$/i.test(path) ||
@@ -113,8 +127,10 @@
 
   function blogCard(p) {
     var card = el("article", "card reveal in");
+    remoteImage(card, p.image_url, p.title);
     var body = el("div", "card-body");
     if (p.published_at) body.appendChild(el("span", "tag", fmt(p.published_at)));
+    if (p.author_name) body.appendChild(el("span", "tag", "By " + p.author_name));
     body.appendChild(el("h3", null, p.title));
     if (p.excerpt) body.appendChild(el("p", null, p.excerpt));
     var a = el("a", "card-link", "Read article \u2192");
@@ -159,7 +175,7 @@
     if (!/^[a-z0-9-]{3,120}$/.test(slug)) return emptyState(container, "This article");
     var client = window.moyendaSupabase;
     if (!client) return errorState(container);
-    client.from("blog_posts").select("slug,title,excerpt,body,published_at")
+    client.from("blog_posts").select("slug,title,author_name,image_url,excerpt,body,published_at")
       .eq("status", "published").eq("slug", slug).maybeSingle()
       .then(function (result) {
         container.textContent = "";
@@ -167,7 +183,9 @@
         if (!result.data) return emptyState(container, "This article");
         var item = result.data;
         document.title = item.title + " | Moyenda Tour Guide";
+        remoteImage(container, item.image_url, item.title);
         container.appendChild(el("h1", null, item.title));
+        if (item.author_name) container.appendChild(el("p", "form-note", "By " + item.author_name));
         if (item.published_at) container.appendChild(el("p", "form-note", fmt(item.published_at)));
         if (item.excerpt) container.appendChild(el("p", "lead", item.excerpt));
         (item.body || "").split(/\n{2,}/).forEach(function (para) {

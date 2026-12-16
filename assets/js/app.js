@@ -34,7 +34,7 @@
     },
     blog_posts: {
       table: "blog_posts",
-      select: "title,slug,excerpt,published_at",
+      select: "title,slug,author_name,excerpt,image_url,published_at",
       href: "blog.html",
       order: "published_at",
       ascending: false
@@ -146,6 +146,7 @@
     var body = element("div", "card-body");
     var title = item.name || item.title;
     body.appendChild(element("h3", null, title));
+    if (section === "blog_posts" && item.author_name) body.appendChild(element("span", "tag", "By " + item.author_name));
     var tagLine = [];
     if (item.category || item.location || item.duration) tagLine.push(item.category || item.location || item.duration);
     if (section === "destinations") {
