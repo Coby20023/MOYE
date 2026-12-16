@@ -1259,6 +1259,14 @@
         else if (type === "array") body[name] = value ? value.split(",").map(function (item) { return item.trim(); }).filter(Boolean) : [];
         else body[name] = value === "" ? null : value;
       });
+      if (Object.prototype.hasOwnProperty.call(body, "slug")) {
+        body.slug = slugify(body.slug || body.name || body.title || "");
+        if (!/^[a-z0-9-]{3,120}$/.test(body.slug)) {
+          message.className = "admin-msg err";
+          message.textContent = "The web address (slug) must be 3 to 120 characters and use only lowercase letters, numbers and hyphens. Try a longer or different name.";
+          return;
+        }
+      }
       if (tableName === "blog_posts" && body.status === "published" && !body.published_at) body.published_at = new Date().toISOString();
       if (row && Object.prototype.hasOwnProperty.call(row, "updated_at")) body.updated_at = new Date().toISOString();
       save.disabled = true;
@@ -1281,7 +1289,27 @@
           cancel.disabled = false;
         });
     });
+    var nameField = form.elements.namedItem("name") || form.elements.namedItem("title");
+    var slugField = form.elements.namedItem("slug");
+    if (nameField && slugField && !slugField.value) {
+      nameField.addEventListener("input", function () {
+        if (!slugField.dataset.edited) slugField.value = slugify(nameField.value);
+      });
+      slugField.addEventListener("input", function () { slugField.dataset.edited = "1"; });
+    }
     content.appendChild(form);
+  }
+
+  function slugify(text) {
+    return String(text || "")
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/['\u2019]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 120)
+      .replace(/-+$/g, "");
   }
 
   /* Uploads pending images first, then writes the record. If an upload fails, the record is not touched. */
