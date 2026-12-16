@@ -1876,6 +1876,14 @@
       priceRow.appendChild(priceToggle);
       priceRow.appendChild(priceText);
       form.appendChild(priceRow);
+      var chatbotRow = el("label", "full switch-row");
+      var chatbotToggle = el("input"); chatbotToggle.type = "checkbox"; chatbotToggle.name = "chatbot_enabled";
+      chatbotToggle.checked = String(current.chatbot_enabled || "true").toLowerCase() !== "false";
+      chatbotToggle.disabled = !canWrite();
+      chatbotRow.appendChild(chatbotToggle);
+      chatbotRow.appendChild(el("span", null, "Show the chat assistant on the website"));
+      form.appendChild(chatbotRow);
+      form.appendChild(el("p", "form-note", "When off, the chat button is hidden on every page."));
       form.appendChild(el("p", "form-note", "Homepage headings and intro text are edited under \u201CWebsite content\u201D."));
 
       var message = el("div", "admin-msg");
@@ -1910,6 +1918,7 @@
           jobs.push(upsert("home_hero_url", urls[1]));
           jobs.push(upsert("founder_photo_url", urls[2]));
           jobs.push(upsert("show_public_prices", priceToggle.checked ? "true" : "false"));
+          jobs.push(upsert("chatbot_enabled", chatbotToggle.checked ? "true" : "false"));
           return Promise.all(jobs);
         }).then(function () {
           message.className = "admin-msg ok"; message.textContent = "Settings saved. The public website uses them on the next page load.";
