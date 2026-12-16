@@ -1011,7 +1011,8 @@
     var refs = {};
     var jobs = Object.keys(spec.fields).filter(function (name) { return /^ref:/.test(spec.fields[name]); }).map(function (name) {
       var table = spec.fields[name].slice(4);
-      return client.from(table).select("id,name,title").order("created_at", { ascending: true }).limit(500).then(function (result) {
+      var columns = table === "destinations" || table === "activities" ? "id,name" : "id,title,name";
+      return client.from(table).select(columns).order("created_at", { ascending: true }).limit(500).then(function (result) {
         if (result.error) throw result.error;
         refs[name] = (result.data || []).map(function (item) { return { id: item.id, label: item.name || item.title || item.id }; });
       });
