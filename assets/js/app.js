@@ -4,6 +4,7 @@
 
   window.MOYENDA_SUPABASE_URL = "https://yuiigxjblkzbvdyiuzbr.supabase.co"; // Set the Supabase project URL.
   window.MOYENDA_SUPABASE_KEY = "sb_publishable_-DxIbppLqxOhC8RsQywMHA_4RlnrT6W"; // Set the public anon/publishable key only.
+  window.MOYENDA_EDGE_FUNCTIONS_URL = window.MOYENDA_SUPABASE_URL.replace(/\/+$/, "") + "/functions/v1";
   var client = null;
   var storageBucket = "moyenda-gallery";
   var tables = {
@@ -34,7 +35,7 @@
     },
     blog_posts: {
       table: "blog_posts",
-      select: "title,slug,excerpt,published_at",
+      select: "title,slug,excerpt,published_at,image_url,author_name",
       href: "blog.html",
       order: "published_at",
       ascending: false
@@ -166,6 +167,7 @@
     } else if (item.price_text && item.show_price !== false) {
       body.appendChild(element("p", "form-note", "Price: " + item.price_text));
     }
+    if (section === "packages" && !item.price_text) body.appendChild(element("p", "form-note", "Price on request"));
 
     if ((section === "packages" || section === "accommodation") && window.MOYENDA_SHOW_PRICES === false) {
       var quote = element("a", "card-link", "Request a Quote");

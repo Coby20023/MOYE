@@ -1,0 +1,4 @@
+project_id = "yuiigxjblkzbvdyiuzbr"
+
+[functions.instagram-sync]
+verify_jwt = false

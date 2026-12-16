@@ -128,6 +128,7 @@
       labels: { price_text: "price (shown exactly as typed)", show_price: "Show this package's price publicly", destination_id: "destination", activities: "activities included" },
       defaults: { show_price: true },
       images: [{ field: "image_url", legacy: "image_path", label: "Package image", folder: "packages" }],
+      help: "1. Enter a title (package links use an automatic record ID, so no slug is needed). 2. Add a description and duration. 3. Price is optional; blank means on request. 4. Optionally pick a destination and activities. 5. Upload an image if you have one. 6. Set status to published when it is ready.",
       order: "sort_order", reorder: true
     },
     accommodation: {
@@ -178,9 +179,13 @@
       order: "created_at"
     },
     blog_posts: {
-      label: "Blog post",
+      label: "Story",
+      listLabel: "Stories",
       columns: ["title", "slug", "status", "published_at"],
-      fields: { title: "text", slug: "text", excerpt: "long", body: "long", status: "enum:draft,published", published_at: "timestamp" },
+      fields: { title: "text", slug: "text", excerpt: "long", author_name: "text", body: "long", status: "enum:draft,published", published_at: "timestamp" },
+      labels: { slug: "slug (generated from the title; lowercase and hyphenated)", author_name: "author name (optional)", body: "story body (max 30,000 characters)" },
+      images: [{ field: "image_url", label: "Story cover image", folder: "stories" }],
+      help: "The slug is generated from the title. Add an optional excerpt, author name, and cover image; keep the story body under 30,000 characters.",
       order: "created_at"
     },
     faq_entries: {
@@ -302,7 +307,7 @@
     { id: "gallery", label: "Gallery", icon: icon("image"), render: function (c) { return renderContent(c, "gallery_items"); } },
     { id: "website-content", label: "Website content", icon: icon("text"), render: function (c) { return renderContent(c, "website_content"); } },
     { id: "backgrounds", label: "Page backgrounds", icon: icon("palette"), render: renderBackgrounds },
-    { id: "blog", label: "Blog", icon: icon("news"), render: function (c) { return renderContent(c, "blog_posts"); } },
+    { id: "stories", label: "Stories", icon: icon("news"), render: function (c) { return renderContent(c, "blog_posts"); } },
     { id: "faq", label: "FAQ approval", icon: icon("help"), render: function (c) { return renderContent(c, "faq_entries"); } },
     { id: "unanswered", label: "Unanswered", icon: icon("alert"), render: renderUnanswered },
     { id: "conversations", label: "Conversations", icon: icon("chat"), render: renderConversations },
@@ -1006,7 +1011,8 @@
     var refs = {};
     var jobs = Object.keys(spec.fields).filter(function (name) { return /^ref:/.test(spec.fields[name]); }).map(function (name) {
       var table = spec.fields[name].slice(4);
-      return client.from(table).select("id,name,title").order("created_at", { ascending: true }).limit(500).then(function (result) {
+      var labelColumn = table === "destinations" ? "name" : "title";
+      return client.from(table).select("id," + labelColumn).order("created_at", { ascending: true }).limit(500).then(function (result) {
         if (result.error) throw result.error;
         refs[name] = (result.data || []).map(function (item) { return { id: item.id, label: item.name || item.title || item.id }; });
       });
@@ -1039,7 +1045,7 @@
       var header = el("div", "row-actions");
       header.style.justifyContent = "space-between";
       header.style.alignItems = "center";
-      header.appendChild(el("h2", null, spec.label + "s"));
+      header.appendChild(el("h2", null, spec.listLabel || spec.label + "s"));
       if (canWrite() && spec.allowCreate !== false) {
         var add = el("button", "btn btn-green", "New " + spec.label.toLowerCase());
         add.type = "button";
@@ -1136,6 +1142,7 @@
     var spec = SPECS[tableName];
     content.textContent = "";
     content.appendChild(el("h2", null, (row ? "Edit " : "New ") + spec.label.toLowerCase()));
+    if (spec.help) content.appendChild(el("p", "form-note", spec.help));
     var form = el("form", "admin-form");
     var grid = el("div", "field-grid");
     var uploaders = {};
@@ -1161,6 +1168,7 @@
         input = el("textarea");
         input.value = value;
         input.maxLength = limits[name] || 2000;
+        if (tableName === "blog_posts" && name === "body") input.rows = 16;
       } else if (type.indexOf("enum:") === 0) {
         input = el("select");
         type.slice(5).split(",").forEach(function (option) {
@@ -1179,6 +1187,7 @@
         });
       } else if (type === "int") {
         input = el("input"); input.type = "number"; input.value = value === "" ? "0" : value;
+        input.min = "0"; input.step = "1";
       } else if (type === "decimal") {
         input = el("input"); input.type = "number"; input.step = "0.01"; input.min = "0"; input.value = value;
       } else if (type === "array") {
@@ -1191,10 +1200,16 @@
         input = el("input"); input.type = "date"; input.value = value ? String(value).slice(0, 10) : "";
       } else {
         input = el("input"); input.type = "text"; input.value = value;
-        input.maxLength = name === "slug" ? 120 : (name === "title" ? 200 : 300);
+        var textLimits = {
+          title: tableName === "packages" ? 160 : 200,
+          name: 160, slug: 120, author_name: 120, duration: 120,
+          price_text: 160, summary: 400, excerpt: 400
+        };
+        input.maxLength = textLimits[name] || 300;
       }
       input.name = name;
-      if (["title", "name", "slug", "content_key", "value", "question", "answer", "alt_text"].indexOf(name) !== -1) input.required = true;
+      if (["title", "name", "content_key", "value", "question", "answer", "alt_text"].indexOf(name) !== -1) input.required = true;
+      if (name === "title" || name === "name") input.minLength = 2;
       var requiredFields = {
         payments: ["booking_id", "amount", "payment_date", "payment_method"],
         expenses: ["expense_date", "category", "description", "amount"],
@@ -1207,6 +1222,14 @@
       if ((tableName === "payments" || tableName === "expenses") && name === "amount") input.min = "0.01";
       if (name === "rating") { input.min = "1"; input.max = "5"; }
       label.appendChild(input);
+      if (tableName === "blog_posts" && name === "body") {
+        var counter = el("span", "form-note", input.value.length + " / 30000 characters");
+        counter.setAttribute("aria-live", "polite");
+        input.addEventListener("input", function () {
+          counter.textContent = input.value.length + " / 30000 characters";
+        });
+        label.appendChild(counter);
+      }
       grid.appendChild(label);
     });
 
@@ -1259,11 +1282,17 @@
         else if (type === "array") body[name] = value ? value.split(",").map(function (item) { return item.trim(); }).filter(Boolean) : [];
         else body[name] = value === "" ? null : value;
       });
+      if (tableName === "packages" && Array.isArray(body.activities) &&
+          (body.activities.length > 25 || body.activities.some(function (item) { return item.length > 100; }))) {
+        message.className = "admin-msg err";
+        message.textContent = "Activities must have no more than 25 entries, with each entry 100 characters or fewer.";
+        return;
+      }
       if (Object.prototype.hasOwnProperty.call(body, "slug")) {
         body.slug = slugify(body.slug || body.name || body.title || "");
         if (!/^[a-z0-9-]{3,120}$/.test(body.slug)) {
           message.className = "admin-msg err";
-          message.textContent = "The web address (slug) must be 3 to 120 characters and use only lowercase letters, numbers and hyphens. Try a longer or different name.";
+          message.textContent = "The slug must be 3–120 characters using lowercase letters, numbers, and hyphens. Add a longer title or name.";
           return;
         }
       }
@@ -1276,7 +1305,8 @@
       saveRecord(tableName, row, body, uploaders)
         .then(function () {
           message.className = "admin-msg ok";
-          message.textContent = "Saved. The public website now shows this change.";
+          message.textContent = body.status === "draft" ? "Saved as a draft. Publish it when it is ready for the public website." :
+            "Saved successfully. Published content appears on the public website.";
           setTimeout(function () {
             /* only return to the list if the admin is still looking at this form */
             if (document.body.contains(form)) showTab(currentTab(tableName));
@@ -1284,13 +1314,30 @@
         })
         .catch(function (error) {
           message.className = "admin-msg err";
-          message.textContent = errorText(error) + (Object.keys(uploaders).length ? " Nothing was lost: your existing images are unchanged." : "");
+          var fixHint = tableName === "blog_posts" || tableName === "destinations" || tableName === "activities" ?
+            " Check the required title/name, lowercase slug (3–120 characters), and the field length limits shown in the form." :
+            (tableName === "packages" ? " Check that the title is 2–160 characters and any optional description, duration, price, activities, or image is within its limit." :
+            " Check required fields and the length limits shown in the form.");
+          message.textContent = errorText(error) + fixHint +
+            (Object.keys(uploaders).length ? " Nothing was lost: your existing images are unchanged." : "");
           save.disabled = false;
           cancel.disabled = false;
         });
     });
     var nameField = form.elements.namedItem("name") || form.elements.namedItem("title");
     var slugField = form.elements.namedItem("slug");
+    var statusField = form.elements.namedItem("status");
+    var publishedAtField = form.elements.namedItem("published_at");
+    if (statusField && publishedAtField && statusField.value === "published" && !publishedAtField.value) {
+      publishedAtField.value = toLocalInput(new Date().toISOString());
+    }
+    if (statusField && publishedAtField) {
+      statusField.addEventListener("change", function () {
+        if (statusField.value === "published" && !publishedAtField.value) {
+          publishedAtField.value = toLocalInput(new Date().toISOString());
+        }
+      });
+    }
     if (nameField && slugField && !slugField.value) {
       nameField.addEventListener("input", function () {
         if (!slugField.dataset.edited) slugField.value = slugify(nameField.value);
@@ -1769,17 +1816,76 @@
     }).catch(function (error) { window.alert(errorText(error)); });
   }
 
+  function instagramRequest(functionName, payload) {
+    return client.auth.getSession().then(function (sessionResult) {
+      if (sessionResult.error) throw sessionResult.error;
+      var session = sessionResult.data && sessionResult.data.session;
+      if (!session || !session.access_token) throw new Error("Your admin session expired. Sign in again.");
+      return fetch(window.MOYENDA_EDGE_FUNCTIONS_URL + "/" + functionName, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": window.MOYENDA_SUPABASE_KEY,
+          "Authorization": "Bearer " + session.access_token
+        },
+        body: JSON.stringify(payload)
+      }).then(function (response) {
+        return response.json().catch(function () { return {}; }).then(function (data) {
+          if (!response.ok) throw new Error(data.error || "Instagram request failed (" + response.status + ").");
+          return data;
+        });
+      });
+    });
+  }
+
+  function toBase64(bytes) {
+    var binary = "";
+    new Uint8Array(bytes).forEach(function (byte) { binary += String.fromCharCode(byte); });
+    return window.btoa(binary);
+  }
+
+  function encryptInstagramCredentials(publicJwk, credentials) {
+    if (!window.crypto || !window.crypto.subtle) return Promise.reject(new Error("Secure encryption is not available in this browser. Use a current browser over HTTPS."));
+    var iv = window.crypto.getRandomValues(new Uint8Array(12));
+    return window.crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt"])
+      .then(function (aesKey) {
+        return Promise.all([
+          window.crypto.subtle.exportKey("raw", aesKey),
+          window.crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, aesKey, new TextEncoder().encode(JSON.stringify(credentials)))
+        ]);
+      }).then(function (parts) {
+        return window.crypto.subtle.importKey("jwk", publicJwk, { name: "RSA-OAEP", hash: "SHA-256" }, false, ["encrypt"])
+          .then(function (rsaKey) {
+            return window.crypto.subtle.encrypt({ name: "RSA-OAEP" }, rsaKey, parts[0]).then(function (wrappedKey) {
+              return {
+                encrypted_key: toBase64(wrappedKey),
+                iv: toBase64(iv),
+                ciphertext: toBase64(parts[1])
+              };
+            });
+          });
+      });
+  }
+
   function renderSync(content) {
-    return client.from("instagram_sync_status").select("*").eq("id", 1).maybeSingle().then(function (result) {
-      if (result.error) throw result.error;
-      var status = result.data || {};
+    return Promise.all([
+      client.from("instagram_sync_status").select("*").eq("id", 1).maybeSingle(),
+      client.from("instagram_media").select("id", { count: "exact", head: true })
+    ]).then(function (results) {
+      if (results[0].error) throw results[0].error;
+      if (results[1].error) throw results[1].error;
+      var status = results[0].data || {};
+      var postCount = results[1].count === null ? Number(status.posts_stored || 0) : results[1].count;
       content.textContent = "";
-      content.appendChild(el("h2", null, "Instagram synchronisation"));
+      content.appendChild(el("h2", null, "Instagram"));
+
+      var connected = Boolean(status.ig_account_id || status.account_username);
       var rows = [
+        ["Connected account", status.account_username ? "@" + status.account_username : (connected ? "Connected" : "Not connected")],
+        ["Last sync", status.last_synced_at || status.last_success_at ? new Date(status.last_synced_at || status.last_success_at).toLocaleString() : "Not yet"],
+        ["Posts stored", String(postCount)],
+        ["Token expires", status.token_expires_at ? new Date(status.token_expires_at).toLocaleString() : "Not available"],
         ["Token status", status.token_status || "unknown"],
-        ["Last successful sync", status.last_success_at ? new Date(status.last_success_at).toLocaleString() : "Not yet"],
-        ["Last attempt", status.last_attempt_at ? new Date(status.last_attempt_at).toLocaleString() : "Not yet"],
-        ["Posts stored", String(status.posts_stored || 0)],
         ["Last error", status.last_error ? (status.last_error_code ? "Code " + status.last_error_code + ": " : "") + status.last_error : "None"]
       ];
       var table = el("table"); var body = el("tbody");
@@ -1787,7 +1893,147 @@
         var tr = el("tr"); tr.appendChild(cell(pair[0])); tr.appendChild(cell(pair[1])); body.appendChild(tr);
       });
       table.appendChild(body); content.appendChild(wrap(table));
-      if (status.token_status === "expired") content.appendChild(el("p", "admin-msg err", "The Instagram access token has expired. Renew it in Meta and update the optional sync service."));
+      var message = el("div", "admin-msg");
+      message.setAttribute("role", "status");
+      content.appendChild(message);
+
+      if (status.token_status === "expired") {
+        content.appendChild(el("p", "admin-msg err", "Instagram access has expired. Refresh the token or reconnect the account before the next sync."));
+      }
+
+      if (!connected) {
+        content.appendChild(el("h3", null, "Connect Instagram"));
+        var help = el("p", "form-note");
+        help.textContent = "In Meta for Developers, create or select your app and generate a short-lived User Access Token in Graph API Explorer. Grant instagram_basic, pages_show_list, and pages_read_engagement; add instagram_manage_insights only if you use insights.";
+        content.appendChild(help);
+        var links = el("p", "form-note");
+        var dashboard = el("a", null, "Meta developer dashboard");
+        dashboard.href = "https://developers.facebook.com/apps/";
+        dashboard.target = "_blank"; dashboard.rel = "noopener";
+        var explorer = el("a", null, "Graph API Explorer");
+        explorer.href = "https://developers.facebook.com/tools/explorer/";
+        explorer.target = "_blank"; explorer.rel = "noopener";
+        links.appendChild(dashboard);
+        links.appendChild(document.createTextNode(" \u00B7 "));
+        links.appendChild(explorer);
+        content.appendChild(links);
+        if (!canWrite()) {
+          content.appendChild(el("p", "form-note", "Only an owner or editor can connect Instagram."));
+          return;
+        }
+
+        var form = el("form", "admin-form");
+        form.noValidate = true;
+        var grid = el("div", "field-grid");
+        var appId = el("input"); appId.name = "app_id"; appId.required = true; appId.maxLength = 30; appId.inputMode = "numeric";
+        var appSecret = el("input"); appSecret.name = "app_secret"; appSecret.type = "password"; appSecret.required = true; appSecret.maxLength = 256; appSecret.autocomplete = "off";
+        var token = el("input"); token.name = "short_token"; token.type = "password"; token.required = true; token.maxLength = 2048; token.autocomplete = "off";
+        [
+          ["Meta App ID", appId],
+          ["Meta App Secret", appSecret],
+          ["Short-lived User Access Token", token]
+        ].forEach(function (field) {
+          var label = el("label", "full");
+          label.appendChild(document.createTextNode(field[0]));
+          label.appendChild(field[1]);
+          grid.appendChild(label);
+        });
+        form.appendChild(grid);
+        var connect = el("button", "btn btn-gold", "Connect Instagram");
+        connect.type = "submit";
+        var cancel = el("button", "mini", "Clear fields");
+        cancel.type = "reset"; cancel.style.marginLeft = "10px";
+        form.appendChild(connect); form.appendChild(cancel); form.appendChild(message);
+        form.addEventListener("submit", function (event) {
+          event.preventDefault();
+          var appIdValue = appId.value.trim();
+          var appSecretValue = appSecret.value;
+          var tokenValue = token.value.trim();
+          if (!/^[0-9]{5,30}$/.test(appIdValue)) {
+            message.className = "admin-msg err";
+            message.textContent = "Meta App ID must contain 5–30 digits.";
+            return;
+          }
+          if (appSecretValue.length < 16 || appSecretValue.length > 256 || tokenValue.length < 20 || tokenValue.length > 2048) {
+            message.className = "admin-msg err";
+            message.textContent = "Check that the App Secret and short-lived token are complete and within their length limits.";
+            return;
+          }
+          connect.disabled = true;
+          message.className = "admin-msg";
+          message.textContent = "Preparing a secure connection\u2026";
+          instagramRequest("instagram-connect", { action: "prepare" })
+            .then(function (prepared) {
+              return encryptInstagramCredentials(prepared.public_key, {
+                app_id: appIdValue,
+                app_secret: appSecretValue,
+                short_token: tokenValue
+              }).then(function (encrypted) {
+                appSecret.value = "";
+                token.value = "";
+                return instagramRequest("instagram-connect", {
+                  action: "connect",
+                  session_id: prepared.session_id,
+                  encrypted_key: encrypted.encrypted_key,
+                  iv: encrypted.iv,
+                  ciphertext: encrypted.ciphertext
+                });
+              });
+            }).then(function (result) {
+              message.className = "admin-msg ok";
+              message.textContent = "Instagram connected as @" + result.username + ". " + result.posts_saved + " posts saved.";
+              window.setTimeout(function () { showTab("sync"); }, 1100);
+            }).catch(function (error) {
+              message.className = "admin-msg err";
+              message.textContent = "Could not connect Instagram. " + errorText(error) + " Confirm the App ID, App Secret, token, linked Facebook Page, and permissions.";
+              connect.disabled = false;
+            });
+        });
+        content.appendChild(form);
+        return;
+      }
+
+      if (!canWrite()) return;
+      var actions = el("div", "row-actions");
+      [
+        ["Sync now", function (button) {
+          button.disabled = true;
+          message.className = "admin-msg"; message.textContent = "Synchronising\u2026";
+          instagramRequest("instagram-sync", {}).then(function (result) {
+            message.className = "admin-msg ok";
+            message.textContent = result.posts_saved + " Instagram posts saved.";
+            window.setTimeout(function () { showTab("sync"); }, 900);
+          }).catch(function (error) {
+            message.className = "admin-msg err"; message.textContent = "Sync failed. " + errorText(error); button.disabled = false;
+          });
+        }],
+        ["Refresh token", function (button) {
+          button.disabled = true;
+          message.className = "admin-msg"; message.textContent = "Refreshing token and syncing posts\u2026";
+          instagramRequest("instagram-connect", { action: "refresh" }).then(function (result) {
+            message.className = "admin-msg ok";
+            message.textContent = "Token refreshed. " + result.posts_saved + " posts saved.";
+            window.setTimeout(function () { showTab("sync"); }, 900);
+          }).catch(function (error) {
+            message.className = "admin-msg err"; message.textContent = "Token refresh failed. " + errorText(error); button.disabled = false;
+          });
+        }],
+        ["Disconnect", function (button) {
+          if (!window.confirm("Disconnect Instagram and remove the saved token and App Secret?")) return;
+          button.disabled = true;
+          instagramRequest("instagram-connect", { action: "disconnect" }).then(function () {
+            showTab("sync");
+          }).catch(function (error) {
+            message.className = "admin-msg err"; message.textContent = "Disconnect failed. " + errorText(error); button.disabled = false;
+          });
+        }]
+      ].forEach(function (action) {
+        var button = el("button", action[0] === "Disconnect" ? "mini danger" : "mini", action[0]);
+        button.type = "button";
+        button.addEventListener("click", function () { action[1](button); });
+        actions.appendChild(button);
+      });
+      content.appendChild(actions);
     });
   }
 
@@ -2067,7 +2313,7 @@
     var map = {
       packages: "packages", accommodation: "accommodation", destinations: "destinations",
       activities: "activities", gallery_items: "gallery", website_content: "website-content",
-      blog_posts: "blog", faq_entries: "faq", customers: "customers",
+      blog_posts: "stories", faq_entries: "faq", customers: "customers",
       tour_guides: "guides", vehicles: "vehicles", payments: "payments",
       expenses: "expenses", reviews: "reviews", campaigns: "campaigns",
       quotations: "quotes", notifications: "notifications"

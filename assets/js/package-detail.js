@@ -60,6 +60,8 @@
         if (item.includes) body.appendChild(text("p", null, "Includes: " + item.includes));
         if (window.MOYENDA_SHOW_PRICES !== false && item.show_price !== false && item.price_text) {
           body.appendChild(text("p", null, "Price: " + item.price_text));
+        } else if (!item.price_text) {
+          body.appendChild(text("p", "form-note", "Price on request"));
         }
         var hiddenPrices = window.MOYENDA_SHOW_PRICES === false || item.show_price === false;
         var link = text("a", "btn " + (hiddenPrices ? "btn-gold" : "btn-green"),

@@ -81,6 +81,7 @@
     if (Array.isArray(p.activities) && p.activities.length) body.appendChild(el("p", "form-note", "Activities: " + p.activities.join(", ")));
     if (p.includes) body.appendChild(el("p", "form-note", "Includes: " + p.includes));
     if (showPrices && p.show_price !== false && p.price_text) body.appendChild(el("p", null, "Price: " + p.price_text));
+    else if (!p.price_text) body.appendChild(el("p", "form-note", "Price on request"));
     var priceVisible = showPrices && p.show_price !== false;
     var btn = el("a", "btn btn-gold", priceVisible ? "Enquire About This Package" : "Request a Quote");
     btn.href = priceVisible ? "package-detail.html?id=" + encodeURIComponent(p.id) :
@@ -113,9 +114,19 @@
 
   function blogCard(p) {
     var card = el("article", "card reveal in");
+    var imageUrl = (window.moyendaResolveImage && window.moyendaResolveImage(p)) || "";
+    if (imageUrl) {
+      var image = el("img", "card-img");
+      image.src = imageUrl;
+      image.alt = p.title || "";
+      image.loading = "lazy";
+      image.decoding = "async";
+      card.appendChild(image);
+    }
     var body = el("div", "card-body");
     if (p.published_at) body.appendChild(el("span", "tag", fmt(p.published_at)));
     body.appendChild(el("h3", null, p.title));
+    if (p.author_name) body.appendChild(el("p", "form-note", "By " + p.author_name));
     if (p.excerpt) body.appendChild(el("p", null, p.excerpt));
     var a = el("a", "card-link", "Read article \u2192");
     a.href = "article.html?slug=" + encodeURIComponent(p.slug);
@@ -159,7 +170,7 @@
     if (!/^[a-z0-9-]{3,120}$/.test(slug)) return emptyState(container, "This article");
     var client = window.moyendaSupabase;
     if (!client) return errorState(container);
-    client.from("blog_posts").select("slug,title,excerpt,body,published_at")
+    client.from("blog_posts").select("slug,title,excerpt,body,published_at,image_url,author_name")
       .eq("status", "published").eq("slug", slug).maybeSingle()
       .then(function (result) {
         container.textContent = "";
@@ -169,6 +180,18 @@
         document.title = item.title + " | Moyenda Tour Guide";
         container.appendChild(el("h1", null, item.title));
         if (item.published_at) container.appendChild(el("p", "form-note", fmt(item.published_at)));
+        if (item.author_name) container.appendChild(el("p", "form-note", "By " + item.author_name));
+        var imageUrl = (window.moyendaResolveImage && window.moyendaResolveImage(item)) || "";
+        if (imageUrl) {
+          var image = el("img", "card-img");
+          image.src = imageUrl;
+          image.alt = item.title || "";
+          image.loading = "lazy";
+          image.decoding = "async";
+          image.style.margin = "24px 0";
+          image.style.borderRadius = "16px";
+          container.appendChild(image);
+        }
         if (item.excerpt) container.appendChild(el("p", "lead", item.excerpt));
         (item.body || "").split(/\n{2,}/).forEach(function (para) {
           if (para.trim()) container.appendChild(el("p", null, para.trim()));
