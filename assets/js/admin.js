@@ -1787,7 +1787,7 @@
         var tr = el("tr"); tr.appendChild(cell(pair[0])); tr.appendChild(cell(pair[1])); body.appendChild(tr);
       });
       table.appendChild(body); content.appendChild(wrap(table));
-      if (status.token_status === "expired") content.appendChild(el("p", "admin-msg err", "The Instagram access token has expired. Renew it in Meta and update the optional sync service."));
+      if (status.token_status === "expired") content.appendChild(el("p", "admin-msg err", "Use the Connect form to link your Instagram account."));
     });
   }
 
