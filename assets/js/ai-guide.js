@@ -36,6 +36,7 @@
     ".ai-clear,.ai-retry{background:#1D2D42;border:1px solid #52627A;color:#fff;border-radius:8px;padding:6px 8px;font-size:11px;cursor:pointer}",
     ".ai-log{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;background:#F8FAFC}",
     ".ai-msg{max-width:86%;padding:10px 14px;border-radius:14px;font-size:14.5px;line-height:1.5;white-space:pre-wrap;color:#0E1B2C}",
+    ".chat-action{color:#1C6F9E;font-weight:700;text-decoration:underline}",
     ".ai-meta{display:block;font-size:10.5px;opacity:.72;margin-top:5px}",
     ".ai-msg.user{align-self:flex-end;background:#2C99D6;color:#fff;border-bottom-right-radius:4px}",
     ".ai-msg.bot{align-self:flex-start;background:#fff;border:1px solid #E2E8F0;border-bottom-left-radius:4px}",
@@ -81,7 +82,27 @@
   }
 
   function addMessage(role, text, timestamp) {
-    var m = el("div", "ai-msg " + role, text);
+    var m = el("div", "ai-msg " + role);
+    if (role.indexOf("bot") === 0) {
+      var parts = String(text || "").split(/\[\[contact\]\]/gi);
+      parts.forEach(function (part, index) {
+        var safeText = part
+          .replace(/contact\.html/gi, "our contact form")
+          .replace(/contact page/gi, "contact form")
+          .replace(/\bguess\b/gi, "estimate")
+          .replace(/\[\[|\]\]/g, "");
+        if (safeText) m.appendChild(document.createTextNode(safeText));
+        if (index < parts.length - 1) {
+          var contact = document.createElement("a");
+          contact.href = "contact.html";
+          contact.className = "chat-action";
+          contact.textContent = "Contact our team";
+          m.appendChild(contact);
+        }
+      });
+    } else {
+      m.textContent = text;
+    }
     if (timestamp !== false) {
       var meta = el("small", "ai-meta");
       meta.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });

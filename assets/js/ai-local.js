@@ -61,14 +61,13 @@
     if (s.whatsapp_number) bits.push("WhatsApp: +" + s.whatsapp_number);
     if (s.business_phone) bits.push("Phone: " + s.business_phone);
     if (s.business_email) bits.push("Email: " + s.business_email);
-    return bits.length ? bits.join("\n") : "Please use the Contact page (contact.html) to reach our team.";
+    return bits.length ? bits.join("\n") : "[[contact]]";
   }
   function bookingText(s) {
-    return "To book: open the Contact page (contact.html), choose your activity, destination, date and group size, and send the booking request. " +
-      "It is a request, not a confirmed booking. Our team replies to confirm details, availability and the price.\n\n" + contactText(s);
+    return "To book, choose your activity, destination, date and group size, then send us a booking request. [[contact]]";
   }
   function noInfo(s) {
-    return "I don't have confirmed information on that, and I would rather not guess. Our team can answer it directly:\n" + contactText(s);
+    return "Thank you for your question. I do not have that detail confirmed yet, so I would like to connect you with our team, who can answer it accurately. [[contact]]";
   }
 
   function describePackage(p, showPrices) {
@@ -89,7 +88,7 @@
 
       if (has(text, /^(hi|hello|hey|good (morning|afternoon|evening)|hallo|muli bwanji|moni)\b/) && text.split(" ").length <= 5)
         return "Hello, and welcome to Moyenda Tour Guide! I can tell you about our destinations, activities, tour packages, guides and how to book. What would you like to know?";
-      if (has(text, /\b(thanks|thank you|cheers|appreciate)\b/)) return "You are welcome! If you would like to go ahead, you can send a booking request on the Contact page (contact.html).";
+      if (has(text, /\b(thanks|thank you|cheers|appreciate)\b/)) return "You are welcome. When you are ready, send us a booking request. [[contact]]";
       if (has(text, /^(bye|goodbye|see you|that is all|no more)\b/)) return "Goodbye, and safe travels! Come back any time with more questions.";
       if (has(text, /\b(who are you|are you (a )?(bot|human|real|ai))\b/)) return "I am the Moyenda website guide, an automated assistant. I answer from the information Moyenda Tour Guide has published, and I will point you to our team for anything I cannot confirm.";
 
@@ -109,15 +108,15 @@
       /* Price questions */
       if (has(text, /\b(price|prices|cost|costs|how much|fee|fees|rate|rates|cheap|expensive|afford|quote|quotation)\b/)) {
         if (topic && topic.type === "package") return describePackage(topic.item, showPrices);
-        if (!pkgs.length) return "Prices are confirmed by our team for your group size and dates. Please send a quote request on the Contact page (contact.html).\n" + contactText(s);
-        if (!showPrices) return "Prices are given as personal quotes. Tell us your activity, date and group size on the Contact page (contact.html) and we will send a quote.\n" + contactText(s);
+        if (!pkgs.length) return "Prices are confirmed by our team for your group size and dates. Send us a quote request and we will reply promptly. [[contact]]";
+        if (!showPrices) return "Prices are confirmed by our team for your group size and dates. Send us a quote request and we will reply promptly. [[contact]]";
         var priced = pkgs.filter(function (p) { return p.show_price !== false && p.price_text; });
-        if (!priced.length) return "Prices depend on the tour, group size and dates, so our team quotes them individually. Request a quote on the Contact page (contact.html).\n" + contactText(s);
+        if (!priced.length) return "Prices are confirmed by our team for your group size and dates. Send us a quote request and we will reply promptly. [[contact]]";
         return "Published prices:\n" + list(priced, function (p) { return "- " + p.title + ": " + p.price_text; }) + "\nPlease confirm the final price with our team.";
       }
 
       if (has(text, /\b(book|booking|reserve|reservation|how do i|how can i|get started|sign up|availab\w*|dates?|when can)\b/)) {
-        if (has(text, /availab|\bdates?\b|when can/)) return "I cannot see live availability. Our team confirms dates after you send a request on the Contact page (contact.html).\n" + contactText(s);
+        if (has(text, /availab|\bdates?\b|when can/)) return "I cannot see live availability. Our team confirms dates after you send a request. [[contact]]";
         return bookingText(s);
       }
 
@@ -126,7 +125,7 @@
       }
 
       if (topic && topic.type === "package" && (pkg || followUp)) {
-        return describePackage(topic.item, showPrices) + "\n\nTo book it, send a request on the Contact page (contact.html).";
+        return describePackage(topic.item, showPrices) + "\n\nTo book this package, send us a request. [[contact]]";
       }
       if (topic && topic.type === "destination" && (dest || followUp)) {
         var d = topic.item;
@@ -134,10 +133,10 @@
         return d.name + (d.location ? " (" + d.location + ")" : "") + ": " + (d.summary || d.description || "A Moyenda destination.") +
           (d.tags && d.tags.length ? "\nActivities: " + d.tags.join(", ") + "." : "") +
           (related.length ? "\nRelated packages: " + related.map(function (p) { return p.title; }).join(", ") + "." : "") +
-          "\n\nWould you like to plan a trip there? Use the Contact page (contact.html).";
+          "\n\nWould you like to plan a trip there? [[contact]]";
       }
       if (topic && topic.type === "activity" && (act || followUp)) {
-        return topic.item.name + (topic.item.summary ? ": " + topic.item.summary : "") + "\n\nTo arrange it, send a booking request on the Contact page (contact.html).";
+        return topic.item.name + (topic.item.summary ? ": " + topic.item.summary : "") + "\n\nTo arrange this experience, send us a booking request. [[contact]]";
       }
 
       if (has(text, /\b(destination|destinations|places|where (can|do) (i|we) go|visit|see|explore)\b/)) {
@@ -145,7 +144,7 @@
         return "We offer tours to:\n" + list(dests, function (d) { return "- " + d.name + (d.location ? " (" + d.location + ")" : ""); }) + "\nAsk me about any of them for details.";
       }
       if (has(text, /\b(package|packages|itinerary|itineraries|tour|tours|trip|trips)\b/) && !has(text, /\b(guide|guides)\b/)) {
-        if (!pkgs.length) return "Our tour packages are being finalised. For a custom trip, please send a quote request on the Contact page (contact.html).\n" + contactText(s);
+        if (!pkgs.length) return "Our tour packages are being finalised. For a custom trip, send us a quote request. [[contact]]";
         return "Our published packages:\n" + list(pkgs, function (p) { return "- " + p.title + (p.duration ? " (" + p.duration + ")" : ""); }) + "\nAsk about any one for details.";
       }
 
@@ -166,7 +165,7 @@
             ctx.topic = matchA.length ? { type: "activity", item: matchA[0] } : { type: "destination", item: matchD[0] };
             return (matchA.length ? list(matchA, function (a) { return a.name + (a.summary ? ": " + a.summary : ""); }) + "\n" : "") +
               (matchD.length ? "Where: " + matchD.map(function (d) { return d.name; }).join(", ") + ".\n" : "") +
-              "Send a booking request on the Contact page (contact.html) to arrange it.";
+              "Send a booking request to arrange it. [[contact]]";
           }
         }
       }
@@ -181,7 +180,7 @@
       /* Approved FAQ (packing, best time, safety, etc.) */
       if (!client) return noInfo(s);
       return client.rpc("search_faq", { p_query: raw.slice(0, 200), p_limit: 1 }).then(function (r) {
-        if (!r.error && r.data && r.data.length) return r.data[0].answer + "\n\nWould you like help booking? Use the Contact page (contact.html).";
+        if (!r.error && r.data && r.data.length) return r.data[0].answer + "\n\nWould you like help booking? [[contact]]";
         return noInfo(s);
       }, function () { return noInfo(s); });
     });
