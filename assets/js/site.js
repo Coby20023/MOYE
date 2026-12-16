@@ -5,7 +5,6 @@
   "use strict";
 
   var client = window.moyendaSupabase;
-  if (!client) return;
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -360,15 +359,23 @@
   }
 
   function applyActivities() {
-    var old = Array.prototype.slice.call(document.querySelectorAll(".activity"));
-    if (!old.length || !client) return Promise.resolve();
+    var old = Array.prototype.slice.call(document.querySelectorAll(".activity, [data-activities-loading]"));
+    var loading = document.querySelector("[data-activities-loading]");
+    if (!client) {
+      if (loading) loading.textContent = "Activities are unavailable right now.";
+      return Promise.resolve();
+    }
+    if (!old.length) return Promise.resolve();
     return client.from("activities")
       .select("name,slug,category,summary,description,tags,card_image_url,featured_image_url,image_url,image_path,sort_order,featured")
       .eq("status", "published").order("sort_order", { ascending: true })
       .then(function (result) {
         if (result.error) throw result.error;
         var rows = result.data || [];
-        if (!rows.length) return;
+        if (!rows.length) {
+          if (loading) loading.textContent = "Activities will be published here soon.";
+          return;
+        }
         var holder = el("div");
         holder.setAttribute("data-activities-list", "");
         rows.forEach(function (row, i) { holder.appendChild(activityBlock(row, i)); });
@@ -378,7 +385,12 @@
   }
 
   function start() {
-    applyActivities().catch(function (e) { console.warn("Activities not applied:", e && e.message); });
+    applyActivities().catch(function (e) {
+      console.warn("Activities not applied:", e && e.message);
+      var loading = document.querySelector("[data-activities-loading]");
+      if (loading) loading.textContent = "Activities are unavailable right now.";
+    });
+    if (!client) return;
     applySettings().catch(function (e) { console.warn("Settings not applied:", e && e.message); });
     var guides = document.querySelector("[data-guides]");
     if (guides) renderGuides(guides).catch(function (e) {
