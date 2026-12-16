@@ -306,6 +306,19 @@
   }
 
   document.addEventListener("DOMContentLoaded", function () {
-    build();
+    var client = window.moyendaSupabase;
+    if (!client) {
+      build();
+      return;
+    }
+    try {
+      client.from("site_settings").select("value").eq("key", "chatbot_enabled").maybeSingle()
+        .then(function (result) {
+          if (result.error || !result.data || String(result.data.value).toLowerCase() !== "false") build();
+        })
+        .catch(build);
+    } catch (e) {
+      build();
+    }
   });
 })();
