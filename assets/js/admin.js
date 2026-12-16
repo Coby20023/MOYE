@@ -128,6 +128,7 @@
       labels: { price_text: "price (shown exactly as typed)", show_price: "Show this package's price publicly", destination_id: "destination", activities: "activities included" },
       defaults: { show_price: true },
       images: [{ field: "image_url", legacy: "image_path", label: "Package image", folder: "packages" }],
+      help: "Steps: 1. Enter a title and summary. 2. Add the description and duration. 3. Price is optional; leave it blank to show 'on request'. 4. Choose the destination and activities included. 5. Add a package image. 6. Set Status to published to show it on the Packages page.",
       order: "sort_order", reorder: true
     },
     accommodation: {
