@@ -4,13 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Contact and Book a Tour | Moyenda Tour Guide</title>
-  <meta name="description" content="Contact Moyenda Tour Guide or send a booking enquiry for hiking, safari, boat, cultural or birdwatching tours in Malawi.">
+  <meta name="description" content="Contact Moyenda Tour Guide, request a quote, book a tour or ask a question.">
   <meta property="og:title" content="Contact and Book | Moyenda Tour Guide">
   <meta property="og:description" content="Send a booking enquiry or contact us on WhatsApp.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="assets/images/moyenda-logo.jpg">
   <link rel="icon" href="assets/images/moyenda-logo.jpg">
   <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/contact-pages.css">
   <script>try{if(sessionStorage.getItem('moyendaSeen')==='1')document.documentElement.classList.add('loader-skip')}catch(e){}</script>
 </head>
 <body>
@@ -38,19 +39,39 @@
   </nav>
 </header>
 
+<script>
+(function () {
+  var p = window.location.search;
+  if (/[?&]quote=1/.test(p)) { window.location.replace("quote.html" + p); }
+  else if (/[?&](activity|destination)=/.test(p)) { window.location.replace("book.html" + p); }
+})();
+</script>
 <main>
   <section class="page-hero">
     <img class="bg" src="assets/images/waterfall-cascade.jpg" alt="Waterfall cascading down a rock face into a pool">
     <div class="container">
       <span class="eyebrow" style="color:var(--gold-light)">Contact and Booking</span>
       <h1>Plan Your Tour</h1>
-      <p>Send an enquiry and we will reply with availability and a tailored itinerary. Bookings are confirmed only after our reply.</p>
+      <p>Choose what you need below. Bookings are confirmed only after our reply.</p>
     </div>
   </section>
-
   <section>
-    <div class="container grid-2" style="align-items:start">
-
+    <div class="container contact-single">
+      <div class="contact-cards">
+        <a class="contact-card" href="quote.html">
+          <span class="contact-card-title">Request a quote</span>
+          <span class="contact-card-text">Tell us what you want and get a tailored quotation.</span>
+        </a>
+        <a class="contact-card" href="book.html">
+          <span class="contact-card-title">Book a tour</span>
+          <span class="contact-card-text">Choose an activity and destination, then send your enquiry.</span>
+        </a>
+        <a class="contact-card" href="question.html">
+          <span class="contact-card-title">Ask a question</span>
+          <span class="contact-card-text">Anything else? Send us a message and we will reply.</span>
+        </a>
+      </div>
+      <div class="grid-2 contact-hub-grid" style="align-items:start">
       <div>
         <span class="eyebrow">Get in Touch</span>
         <h2>Contact Details</h2>
@@ -76,133 +97,10 @@
       </div>
 
       <div class="panel">
-        <div id="quotation-panel" class="hidden">
-          <h2 style="font-size:1.6rem">Request a Quote</h2>
-          <p class="form-note" style="margin-bottom:20px">Tell us what you would like and our team will prepare a tailored quotation.</p>
-          <form class="form" id="quotation-form" novalidate>
-            <p style="display:none"><label>Don't fill this out: <input name="website"></label></p>
-            <label>Selected package or accommodation
-              <input type="text" name="item_name" maxlength="160" readonly>
-            </label>
-            <div class="form-row">
-              <label>Full name *
-                <input type="text" name="full_name" required maxlength="120" autocomplete="name">
-              </label>
-              <label>Email *
-                <input type="email" name="email" required maxlength="200" autocomplete="email">
-              </label>
-            </div>
-            <div class="form-row">
-              <label>Phone / WhatsApp *
-                <input type="tel" name="phone" required maxlength="40" autocomplete="tel">
-              </label>
-              <label>Preferred travel date
-                <input type="date" name="preferred_date">
-              </label>
-            </div>
-            <label>Number of people *
-              <input type="number" name="people" min="1" max="50" value="1" required>
-            </label>
-            <label>Additional requirements
-              <textarea name="requirements" maxlength="3000" placeholder="Accommodation, activities, dietary needs or special requests"></textarea>
-            </label>
-            <input type="hidden" name="item_type" value="custom">
-            <input type="hidden" name="item_id" value="">
-            <button type="submit" class="btn btn-gold">Submit Quote Request</button>
-            <div class="notice" id="quotation-notice" role="status"></div>
-          </form>
-          <hr style="margin:32px 0;border:0;border-top:1px solid var(--line)">
-        </div>
-        <h2 style="font-size:1.6rem">Booking Enquiry</h2>
-        <p class="form-note" style="margin-bottom:20px">Your request is saved securely to our Supabase database and a WhatsApp message is prepared for you to send.</p>
-
-        <form class="form" id="booking-form" name="booking" novalidate>
-          <p style="display:none"><label>Don't fill this out: <input name="website"></label></p>
-          <div class="form-row">
-            <label>Full name *
-              <input type="text" name="name" required maxlength="120" data-error="Please enter your full name." autocomplete="name">
-              <span class="error"></span>
-            </label>
-            <label>Email *
-              <input type="email" name="email" required maxlength="200" data-error="Please enter a valid email address." autocomplete="email">
-              <span class="error"></span>
-            </label>
-          </div>
-          <div class="form-row">
-            <label>Phone / WhatsApp *
-              <input type="tel" name="phone" required maxlength="40" data-error="Please enter a phone or WhatsApp number." autocomplete="tel">
-              <span class="error"></span>
-            </label>
-            <label>Number of participants *
-              <input type="number" name="participants" min="1" max="50" value="1" required data-error="Enter between 1 and 50 participants.">
-              <span class="error"></span>
-            </label>
-          </div>
-          <div class="form-row">
-            <label>Preferred activity *
-              <select name="activity" required data-error="Please choose an activity.">
-                <option value="">Choose an activity</option>
-                <option>Mountain Hiking</option>
-                <option>Game Drive Safari</option>
-                <option>Boat Riding Safari</option>
-                <option>Cultural Tour</option>
-                <option>Birdwatching Safari</option>
-                <option>Walking Safari</option>
-                <option>Not sure yet</option>
-              </select>
-              <span class="error"></span>
-            </label>
-            <label>Preferred destination *
-              <select name="destination" required data-error="Please choose a destination.">
-                <option value="">Choose a destination</option>
-                <option>Mulanje Mountain</option>
-                <option>Michiru Mountain</option>
-                <option>Majete Game Reserve</option>
-                <option>Liwonde National Park</option>
-                <option>Lake Malawi National Park</option>
-                <option>Kungoni Cultural Centre</option>
-                <option>Other or not sure</option>
-              </select>
-              <span class="error"></span>
-            </label>
-          </div>
-          <label>Preferred tour date
-            <input type="date" name="date">
-          </label>
-          <label>Additional message
-            <textarea name="message" maxlength="2000" placeholder="Group details, fitness level, special requests..."></textarea>
-          </label>
-          <button type="submit" class="btn btn-gold">Send Enquiry via WhatsApp</button>
-          <div class="notice" id="form-notice" role="status"></div>
-        </form>
-
-        <hr style="margin:32px 0;border:0;border-top:1px solid var(--line)">
-        <h2 style="font-size:1.35rem">General question</h2>
-        <p class="form-note" style="margin-bottom:18px">For a question that is not a booking request, send our team a message.</p>
-        <form class="form" id="inquiry-form">
-          <p style="display:none"><label>Don't fill this out: <input name="website" autocomplete="off"></label></p>
-          <label>Your name *
-            <input type="text" name="name" required maxlength="120" autocomplete="name">
-          </label>
-          <label>Email *
-            <input type="email" name="email" required maxlength="200" autocomplete="email">
-          </label>
-          <label>Phone / WhatsApp
-            <input type="tel" name="phone" maxlength="40" autocomplete="tel">
-          </label>
-          <label>Subject *
-            <input type="text" name="subject" required maxlength="160">
-          </label>
-          <label>Message *
-            <textarea name="message" required maxlength="3000"></textarea>
-          </label>
-          <button type="submit" class="btn btn-green">Send question</button>
-          <div class="notice" id="inquiry-notice" role="status"></div>
-        </form>
-        <hr style="margin:32px 0;border:0;border-top:1px solid var(--line)">
         <h2 style="font-size:1.35rem" id="rate-us">Rate us</h2>
         <p class="form-note" style="margin-bottom:18px">Reviews are checked before they appear publicly.</p>
         <div data-rate-us></div>
+      </div>
       </div>
 
     </div>
